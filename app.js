@@ -92,9 +92,103 @@ document.querySelectorAll(".nav").forEach(n=>n.addEventListener("click",()=>navi
 $("settingsForm").addEventListener("submit",async e=>{e.preventDefault();const name=$("settingHouseholdName").value.trim(),goal=Number($("settingGoal").value),deadline=$("settingGoalDeadline").value||null,netIncome=Number($("settingNetIncome").value||0),payday=$("settingPayday").value?Number($("settingPayday").value):null,savingPct=Number($("settingSavingPercent").value);if(goal<=0||!Number.isFinite(goal)){toast("Informe um valor total de meta maior que zero.");return}if(!deadline){toast("Escolha a data final para calcular a economia necessária.");return}if(deadline<today()){toast("A data da meta precisa ser hoje ou uma data futura.");return}if(savingPct<0||savingPct>100||!Number.isFinite(savingPct)){toast("Informe uma porcentagem entre 0 e 100%.");return}if(payday!==null&&(payday<1||payday>31)){toast("O dia de recebimento deve estar entre 1 e 31.");return}const nowDate=new Date(today()+"T12:00:00"),endDate=new Date(deadline+"T12:00:00"),months=(endDate.getFullYear()-nowDate.getFullYear())*12+endDate.getMonth()-nowDate.getMonth()+1,accumulated=Math.max(0,transactions.filter(t=>t.type==="income").reduce((s,t)=>s+Number(t.amount),0)-transactions.filter(t=>t.type==="expense").reduce((s,t)=>s+Number(t.amount),0)),requiredMonthly=Math.max(0,goal-accumulated)/Math.max(1,months);const {error}=await db.from("households").update({name,target_amount:goal,monthly_goal:requiredMonthly,goal_deadline:deadline}).eq("id",household.id);if(error){toast(friendlyError(error));return}const {error:profileError}=await db.from("income_profiles").upsert({household_id:household.id,user_id:currentUser.id,monthly_net_income:netIncome,payday,saving_percentage:savingPct,updated_at:new Date().toISOString()},{onConflict:"household_id,user_id"});if(profileError){toast(friendlyError(profileError));return}household.name=name;household.target_amount=goal;household.monthly_goal=requiredMonthly;household.goal_deadline=deadline;incomeProfile={monthly_net_income:netIncome,payday,saving_percentage:savingPct};$("householdNameView").textContent=name;renderDashboard();toast("Planejamento financeiro salvo.")});
 
 async function loadInvestments(){if(!household||!currentUser)return;const [positions,prefs]=await Promise.all([db.from("investment_positions").select("*").eq("household_id",household.id).eq("user_id",currentUser.id).order("created_at",{ascending:false}),db.from("investment_preferences").select("*").eq("household_id",household.id).eq("user_id",currentUser.id).maybeSingle()]);if(positions.error){toast(friendlyError(positions.error));return}investmentPositions=positions.data||[];investmentPreferences=prefs.data||null;if(investmentPreferences){$("advisorObjective").value=investmentPreferences.objective;$("advisorHorizon").value=investmentPreferences.horizon_months;$("advisorRisk").value=investmentPreferences.risk_profile;$("advisorLiquidity").value=investmentPreferences.liquidity_need;$("advisorInitial").value=investmentPreferences.initial_amount;$("advisorMonthly").value=investmentPreferences.monthly_contribution}renderInvestments();if(investmentPreferences)renderAdvisorReport(investmentPreferences)}
-function advisorAllocation(p){const months=Number(p.horizon_months),risk=p.risk_profile;let target;if(p.objective==="reserva"||p.liquidity_need==="imediata"||months<=12){target={fixed:100,inflation:0,variable:0}}else if(months<=36){target=risk==="conservador"?{fixed:85,inflation:15,variable:0}:risk==="moderado"?{fixed:75,inflation:15,variable:10}:{fixed:65,inflation:15,variable:20}}else if(months<=60){target=risk==="conservador"?{fixed:65,inflation:25,variable:10}:risk==="moderado"?{fixed:45,inflation:30,variable:25}:{fixed:30,inflation:25,variable:45}}else{target=risk==="conservador"?{fixed:50,inflation:30,variable:20}:risk==="moderado"?{fixed:30,inflation:30,variable:40}:{fixed:15,inflation:25,variable:60}}return target}
-function renderAdvisorReport(p){const host=$("advisorReport");if(!host)return;const target=advisorAllocation(p),total=investmentPositions.reduce((s,x)=>s+Number(x.invested_amount||0),0),classes={fixed:0,inflation:0,variable:0,unknown:0};investmentPositions.forEach(x=>{const t=x.asset_type,v=Number(x.invested_amount||0);if(t==="renda_fixa")classes.fixed+=v;else if(["acao","fii","etf","cripto","cambio"].includes(t))classes.variable+=v;else classes.unknown+=v});const current={fixed:total?classes.fixed/total*100:0,inflation:0,variable:total?classes.variable/total*100:0};const initial=Number(p.initial_amount||0),monthly=Number(p.monthly_contribution||0),months=Number(p.horizon_months||1),contributed=initial+monthly*months;const fmt=n=>Number(n).toLocaleString("pt-BR",{maximumFractionDigits:1});const amount=(v,pct)=>brl(v*pct/100);const rows=[["Renda fixa pós-fixada e liquidez",target.fixed],["Proteção contra inflação",target.inflation],["Renda variável diversificada",target.variable]];const objectiveNames={reserva:"Reserva de emergência",moradia:"Compra de imóvel ou bem",renda:"Renda futura",crescimento:"Crescimento do patrimônio",aposentadoria:"Aposentadoria / longo prazo"};let warnings=[];if(p.objective==="reserva"||p.liquidity_need==="imediata"||months<=12)warnings.push("Como o prazo é curto ou a liquidez precisa ser imediata, a referência prioriza instrumentos conservadores e de resgate simples. Evite expor dinheiro essencial à volatilidade.");if(classes.unknown>0)warnings.push("Parte da carteira está em categorias que o sistema não consegue classificar com segurança ("+brl(classes.unknown)+"). Revise esses ativos para melhorar a comparação.");if(total===0)warnings.push("Cadastre suas posições para comparar a carteira atual com a estratégia de referência.");host.innerHTML='<div class="advisor-summary"><div><small>Objetivo analisado</small><b>'+escapeHtml(objectiveNames[p.objective]||p.objective)+'</b></div><div><small>Patrimônio projetado em aportes*</small><b>'+brl(contributed)+'</b></div><div><small>Perfil / prazo</small><b>'+escapeHtml(p.risk_profile)+' • '+months+' meses</b></div></div><h3>Divisão de referência</h3><div class="advisor-allocation">'+rows.map(([name,pct])=>'<div class="advisor-allocation-row"><div><span>'+name+'</span><b>'+fmt(pct)+'%</b></div><div class="advisor-track"><i style="width:'+pct+'%"></i></div><small>Do valor inicial: '+amount(initial,pct)+' • Do aporte mensal: '+amount(monthly,pct)+'</small></div>').join("")+'</div><h3>Comparação com sua carteira cadastrada</h3><div class="advisor-compare">'+[['Renda fixa',target.fixed,current.fixed],['Renda variável',target.variable,current.variable],['Não classificado',0,total?classes.unknown/total*100:0]].map(([n,t,c])=>'<div><span>'+n+'</span><small>Referência: '+fmt(t)+'% • Atual: '+fmt(c)+'%</small></div>').join("")+'</div>'+(warnings.length?'<ul class="advisor-warnings">'+warnings.map(x=>'<li>'+escapeHtml(x)+'</li>').join("")+'</ul>':'<p class="muted small">Sua carteira foi comparada com a divisão de referência. Diferenças não significam, isoladamente, que você deva comprar ou vender ativos.</p>')+'<p class="muted small advisor-foot">*Soma do valor inicial e dos aportes previstos, sem rendimento. Percentuais são uma estrutura educativa simplificada, não uma recomendação individual de produtos. A classificação não considera duration, risco de crédito, garantias, taxas, impostos ou correlação entre ativos. Fundos e outros ativos exigem revisão manual.</p>'}
-$("advisorForm").addEventListener("submit",async e=>{e.preventDefault();const p={household_id:household.id,user_id:currentUser.id,objective:$("advisorObjective").value,horizon_months:Number($("advisorHorizon").value),risk_profile:$("advisorRisk").value,liquidity_need:$("advisorLiquidity").value,initial_amount:Number($("advisorInitial").value||0),monthly_contribution:Number($("advisorMonthly").value||0),updated_at:new Date().toISOString()};if(!Number.isInteger(p.horizon_months)||p.horizon_months<1||p.horizon_months>600||p.initial_amount<0||p.monthly_contribution<0){toast("Confira prazo e valores informados.");return}const {error}=await db.from("investment_preferences").upsert(p,{onConflict:"household_id,user_id"});if(error){toast(friendlyError(error));return}investmentPreferences=p;renderAdvisorReport(p);toast("Análise de estratégia atualizada.")});
+function futureValue(initial,monthly,months,annualRate){
+  const r=Math.pow(1+annualRate/100,1/12)-1;
+  let balance=initial;
+  for(let i=0;i<months;i++) balance=balance*(1+r)+monthly;
+  return balance;
+}
+function portfolioVolatility(weights,vols){
+  const corr=[[1,.15,.05,0],[.15,1,.25,.05],[.05,.25,1,.55],[0,.05,.55,1]];
+  let variance=0;
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++)variance+=weights[i]*weights[j]*vols[i]*vols[j]*corr[i][j];
+  return Math.sqrt(Math.max(0,variance));
+}
+function optimizePortfolio(p,macro){
+  const dailyCdi=Number(String(macro.find(x=>x.name==="CDI diário")?.value||"").replace("%","").replace(",","."));
+  const selic=Number(String(macro.find(x=>x.name==="Selic meta")?.value||"").replace("%","").replace(",","."));
+  const monthlyIpca=Number(String(macro.find(x=>x.name==="IPCA mensal")?.value||"").replace("%","").replace(",","."));
+  const cdiAnnual=dailyCdi>0?(Math.pow(1+dailyCdi/100,252)-1)*100:selic;
+  if(!Number.isFinite(cdiAnnual)||cdiAnnual<=0)throw new Error("O Banco Central não retornou um CDI/Selic válido. Atualize os dados de mercado e tente novamente.");
+  const ipcaAnnual=Number.isFinite(monthlyIpca)?(Math.pow(1+monthlyIpca/100,12)-1)*100:4.5;
+  const returns=[cdiAnnual,(1+ipcaAnnual/100)*1.05*100-100,cdiAnnual+3.5,cdiAnnual+8];
+  const pessimistic=[Math.max(0,cdiAnnual-2),ipcaAnnual+1,-25,-60];
+  const optimistic=[cdiAnnual+1,ipcaAnnual+7,30,75];
+  const vols=[1.5,7,22,65],months=Number(p.horizon_months),risk=p.risk_profile;
+  let maxVariable=risk==="conservador"?10:risk==="moderado"?40:70;
+  if(months<=12)maxVariable=0;else if(months<=36)maxVariable=Math.min(maxVariable,20);else if(months<=60)maxVariable=Math.min(maxVariable,45);
+  if(p.objective==="reserva"||p.liquidity_need==="imediata")maxVariable=0;
+  const maxCrypto=risk==="arrojado"&&months>60&&p.liquidity_need!=="imediata"&&p.objective!=="reserva"?5:0;
+  const lambda=risk==="conservador"?.28:risk==="moderado"?.16:.08;
+  const candidates=[];
+  for(let fixed=0;fixed<=100;fixed+=5)for(let inflation=0;inflation<=100-fixed;inflation+=5)for(let equity=0;equity<=100-fixed-inflation;equity+=5){
+    const crypto=100-fixed-inflation-equity;
+    if(crypto%5!==0||equity+crypto>maxVariable||crypto>maxCrypto)continue;
+    const w=[fixed/100,inflation/100,equity/100,crypto/100];
+    const expected=w.reduce((s,x,i)=>s+x*returns[i],0);
+    const down=w.reduce((s,x,i)=>s+x*pessimistic[i],0);
+    const up=w.reduce((s,x,i)=>s+x*optimistic[i],0);
+    const volatility=portfolioVolatility(w,vols);
+    const score=expected-lambda*volatility;
+    candidates.push({weights:[fixed,inflation,equity,crypto],expected,down,up,volatility,score});
+  }
+  if(!candidates.length)throw new Error("Não foi possível montar cenários compatíveis com os limites informados.");
+  candidates.sort((x,y)=>y.score-x.score);
+  const best=candidates[0];
+  const defensive={weights:[100,0,0,0],expected:returns[0],down:pessimistic[0],up:optimistic[0],volatility:vols[0],score:returns[0]-lambda*vols[0]};
+  const growth=candidates.filter(x=>x.weights[2]+x.weights[3]===maxVariable).sort((x,y)=>y.expected-x.expected)[0]||best;
+  return {best,defensive,growth,returns,pessimistic,optimistic,cdiAnnual,selic,ipcaAnnual,monthlyIpca,vols,lambda,combinations:candidates.length,maxVariable,maxCrypto};
+}
+async function renderAdvisorReport(p){
+  const host=$("advisorReport");if(!host)return;
+  host.innerHTML='<p class="muted small">Consultando indicadores oficiais e comparando combinações de carteira…</p>';
+  try{
+    const {data,error}=await db.functions.invoke("market-data",{body:{symbols:["PETR4","VALE3","ITUB4","MGLU3"]}});
+    if(error)throw error;
+    const macro=data?.macro||[];
+    const result=optimizePortfolio(p,macro);
+    const initial=Number(p.initial_amount||0),monthly=Number(p.monthly_contribution||0),months=Number(p.horizon_months||1);
+    const goal=Number(household?.target_amount||0);
+    const best=result.best;
+    const baseValue=futureValue(initial,monthly,months,best.expected);
+    const downValue=futureValue(initial,monthly,months,best.down);
+    const upValue=futureValue(initial,monthly,months,best.up);
+    const contributed=initial+monthly*months;
+    const fmt=n=>Number(n).toLocaleString("pt-BR",{maximumFractionDigits:1});
+    const allocNames=["Pós-fixado / liquidez","Proteção inflacionária (IPCA+)","Renda variável diversificada","Criptoativos"];
+    const allocation=best.weights.map((pct,i)=>({name:allocNames[i],pct})).filter(x=>x.pct>0);
+    const objectiveNames={reserva:"Reserva de emergência",moradia:"Compra de imóvel ou bem",renda:"Renda futura",crescimento:"Crescimento do patrimônio",aposentadoria:"Aposentadoria / longo prazo"};
+    const strategy=(x)=>futureValue(initial,monthly,months,x.expected);
+    const strategies=[{name:"Mais defensiva",item:result.defensive},{name:"Melhor equilíbrio calculado",item:best},{name:"Maior exposição permitida a risco",item:result.growth}];
+    const portfolioTotal=investmentPositions.reduce((s,x)=>s+Number(x.invested_amount||0),0);
+    const fixedNow=investmentPositions.filter(x=>x.asset_type==="renda_fixa").reduce((s,x)=>s+Number(x.invested_amount||0),0);
+    const variableNow=investmentPositions.filter(x=>["acao","fii","etf","cripto","cambio"].includes(x.asset_type)).reduce((s,x)=>s+Number(x.invested_amount||0),0);
+    const warnings=[];
+    if(months<=12||p.objective==="reserva"||p.liquidity_need==="imediata")warnings.push("Pelo prazo curto, objetivo de reserva ou necessidade de resgate imediato, o motor bloqueou renda variável e criptoativos nesta análise.");
+    if(goal>0&&baseValue<goal)warnings.push("Mesmo no cenário central, a estratégia calculada não alcança a meta cadastrada. O sistema não aumentou artificialmente a rentabilidade para forçar o resultado.");
+    if(portfolioTotal>0)warnings.push("Sua carteira atual foi considerada apenas para comparação de composição; os ativos não foram reprecificados individualmente nesta análise.");
+    host.innerHTML='<div class="advisor-verdict"><span class="eyebrow">CONCLUSÃO DO MOTOR QUANTITATIVO</span><h3>'+ (best.weights[0]>=80?'Eu priorizaria renda fixa pós-fixada neste cenário.':best.weights[2]+best.weights[3]>=35?'O cenário calculado favorece uma carteira diversificada com participação relevante em renda variável.':'Eu priorizaria uma combinação de renda fixa e proteção contra inflação.')+'</h3><p>Entre '+result.combinations+' combinações válidas, esta apresentou a maior pontuação de retorno ajustado ao risco dentro dos limites do seu perfil, prazo e liquidez.</p></div>'+
+    '<div class="advisor-summary"><div><small>Objetivo</small><b>'+escapeHtml(objectiveNames[p.objective]||p.objective)+'</b></div><div><small>Prazo</small><b>'+months+' meses</b></div><div><small>CDI anualizado observado</small><b>'+fmt(result.cdiAnnual)+'%</b></div></div>'+
+    '<h3>Alocação que o modelo selecionou</h3><div class="advisor-allocation">'+allocation.map(x=>'<div class="advisor-allocation-row"><div><span>'+x.name+'</span><b>'+fmt(x.pct)+'%</b></div><div class="advisor-track"><i style="width:'+x.pct+'%"></i></div><small>Valor inicial: '+brl(initial*x.pct/100)+' • Aporte mensal: '+brl(monthly*x.pct/100)+'</small></div>').join("")+'</div>'+
+    '<h3>Quanto isso poderia representar no seu prazo</h3><div class="advisor-scenarios"><article><small>Cenário desfavorável</small><b>'+brl(downValue)+'</b><span>Premissas de estresse, não pior caso.</span></article><article class="advisor-scenario-main"><small>Cenário central do modelo</small><b>'+brl(baseValue)+'</b><span>Retorno anual nominal assumido: '+fmt(best.expected)+'%.</span></article><article><small>Cenário favorável</small><b>'+brl(upValue)+'</b><span>Premissas otimistas, não previsão.</span></article></div>'+
+    (goal>0?'<div class="advisor-goal"><b>Meta cadastrada: '+brl(goal)+'</b><span>'+ (baseValue>=goal?'No cenário central, a projeção supera a meta em '+brl(baseValue-goal)+'.':'No cenário central, ainda faltariam '+brl(goal-baseValue)+' para a meta.')+'</span><small>Total de aportes sem rendimento: '+brl(contributed)+'</small></div>':'')+
+    '<h3>Comparação entre estratégias</h3><div class="advisor-strategy-table">'+strategies.map(s=>'<div><span>'+s.name+'</span><b>'+brl(strategy(s.item))+'</b><small>Retorno assumido '+fmt(s.item.expected)+'% a.a. • volatilidade estimada '+fmt(s.item.volatility)+'% a.a.</small></div>').join("")+'</div>'+
+    '<h3>O que o modelo observou</h3><p class="muted small">CDI anualizado a partir da última taxa diária divulgada pelo Banco Central: '+fmt(result.cdiAnnual)+'%. Selic meta informada: '+(Number.isFinite(result.selic)&&result.selic>0?fmt(result.selic)+'%':'indisponível')+'. IPCA mensal mais recente anualizado matematicamente: '+fmt(result.ipcaAnnual)+'% (não é projeção oficial de inflação).</p>'+
+    (warnings.length?'<ul class="advisor-warnings">'+warnings.map(x=>'<li>'+escapeHtml(x)+'</li>').join("")+'</ul>':'')+
+    '<p class="muted small advisor-foot">Método: grade de alocação em passos de 5 pontos percentuais, com '+result.combinations+' combinações válidas. CDI usa dado observado; IPCA+ considera prêmio real hipotético de 5% a.a.; renda variável usa prêmio de risco hipotético de 3,5 p.p. sobre CDI; cripto usa 8 p.p. adicionais. Volatilidades, correlações e cenários desfavoráveis/favoráveis são premissas do modelo, não estatísticas garantidas nem previsões. Não compara todos os produtos do mercado, não incorpora taxas, IR, IOF, spreads, crédito ou garantias. Confirme taxas e liquidez no emissor antes de investir. Não sou consultor financeiro.</p>'+
+    (portfolioTotal?'<p class="muted small">Carteira cadastrada: '+brl(portfolioTotal)+' aplicado • renda fixa '+fmt(fixedNow/portfolioTotal*100)+'% • renda variável/cripto '+fmt(variableNow/portfolioTotal*100)+'%.</p>':'');
+  }catch(err){host.innerHTML='<p class="advisor-warnings">'+escapeHtml(friendlyError(err))+'</p><p class="muted small">A análise precisa dos indicadores do Banco Central para não inventar taxas. Clique em “Atualizar dados” e tente novamente.</p>'}
+}
+$("advisorForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const p={household_id:household.id,user_id:currentUser.id,objective:$("advisorObjective").value,horizon_months:Number($("advisorHorizon").value),risk_profile:$("advisorRisk").value,liquidity_need:$("advisorLiquidity").value,initial_amount:Number($("advisorInitial").value||0),monthly_contribution:Number($("advisorMonthly").value||0),updated_at:new Date().toISOString()};
+  if(!Number.isInteger(p.horizon_months)||p.horizon_months<1||p.horizon_months>600||p.initial_amount<0||p.monthly_contribution<0){toast("Confira prazo e valores informados.");return}
+  const {error}=await db.from("investment_preferences").upsert(p,{onConflict:"household_id,user_id"});
+  if(error){toast(friendlyError(error));return}
+  investmentPreferences=p;
+  await renderAdvisorReport(p);
+  toast("Comparação de cenários concluída.");
+});
 function renderInvestments(){const applied=investmentPositions.reduce((s,p)=>s+Number(p.invested_amount||0),0),current=investmentPositions.reduce((s,p)=>s+Number(p.current_value||0),0);$("investedTotal").textContent=brl(applied);$("currentInvestedTotal").textContent=brl(current);$("investmentProfit").textContent=brl(current-applied);$("investmentList").innerHTML=investmentPositions.length?investmentPositions.map(p=>'<article class="investment-row"><div class="investment-main"><b>'+escapeHtml(p.asset_name)+'</b><small>'+escapeHtml(p.asset_symbol||p.asset_type.toUpperCase())+' • '+escapeHtml(p.institution||"Instituição não informada")+'</small></div><div><small>Aplicado</small><b>'+brl(p.invested_amount)+'</b></div><div><small>Valor atual</small><b>'+brl(p.current_value)+'</b></div><div class="'+(Number(p.current_value)>=Number(p.invested_amount)?"amount-in":"amount-out")+'"><small>Resultado</small><b>'+brl(Number(p.current_value)-Number(p.invested_amount))+'</b></div><button class="table-action" data-remove-investment="'+p.id+'">Excluir</button></article>').join(""):'<p class="empty">Você ainda não cadastrou investimentos. Clique em “Novo investimento” para começar.</p>';calculateSimulation()}
 function calculateSimulation(){const initial=Math.max(0,Number($("simInitial")?.value||0)),monthly=Math.max(0,Number($("simMonthly")?.value||0)),annual=Number($("simRate")?.value||0),months=Math.max(1,Math.min(600,Number($("simMonths")?.value||1)));if(annual<=-100||annual>1000)return;const r=Math.pow(1+annual/100,1/12)-1;let balance=initial;for(let i=0;i<months;i++)balance=balance*(1+r)+monthly;const contributed=initial+monthly*months;$("simResult").textContent=brl(balance);$("simContributed").textContent=brl(contributed);$("simEarnings").textContent=brl(balance-contributed)}
 ["simInitial","simMonthly","simRate","simMonths"].forEach(id=>$(id)?.addEventListener("input",calculateSimulation));
