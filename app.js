@@ -27,7 +27,29 @@ async function loadTransactions(){const {data,error}=await db.from("transactions
 function renderDashboard(){const month=monthNow(),items=transactions.filter(t=>t.transaction_date.slice(0,7)===month),income=items.filter(t=>t.type==="income").reduce((s,t)=>s+Number(t.amount),0),expense=items.filter(t=>t.type==="expense").reduce((s,t)=>s+Number(t.amount),0),goal=Number(household.monthly_goal||0),limit=Math.max(0,income-goal),available=limit-expense;
 $("incomeTotal").textContent=brl(income);$("expenseTotal").textContent=brl(expense);$("balanceTotal").textContent=brl(income-expense);$("goalTotal").textContent=brl(goal);$("goalProgress").textContent=income?Math.max(0,Math.min(100,Math.round((goal/Math.max(income,1))*100)))+"% da receita atual":"Meta de economia mensal";$("spendLimit").textContent=brl(limit);$("spendAvailable").textContent=brl(available);const pct=limit>0?Math.min(100,Math.max(0,expense/limit*100)):0;$("budgetProgress").style.width=pct+"%";$("budgetCaption").textContent=limit>0?Math.round(pct)+"% do orçamento utilizado": "Registre receitas para calcular o limite de despesas.";
 const cats={};items.filter(t=>t.type==="expense").forEach(t=>cats[t.category]=(cats[t.category]||0)+Number(t.amount));const sorted=Object.entries(cats).sort((a,b)=>b[1]-a[1]);$("categories").innerHTML=sorted.length?sorted.map(([name,val])=>'<div class="category-item"><span>'+escapeHtml(name)+'</span><b>'+brl(val)+'</b><div class="cat-track"><i style="width:'+Math.round(val/expense*100)+'%"></i></div></div>').join(""):'<p class="empty">Sem despesas neste mês.</p>';
-$("recentRows").innerHTML=items.length?items.slice(0,7).map(rowHtml).join(""):'<tr><td colspan="6" class="empty">Nenhum lançamento neste mês.</td></tr>'}
+$("recentRows").innerHTML=items.length?items.slice(0,7).map(rowHtml).join(""):'<tr><td colspan="6" class="empty">Nenhum lançamento neste mês.</td></tr>'renderTrend();}
+function renderTrend(){
+  const host=$("trendChart");
+  if(!host)return;
+  const now=new Date();
+  const months=[];
+  for(let offset=5;offset>=0;offset--){
+    const date=new Date(now.getFullYear(),now.getMonth()-offset,1);
+    const key=date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0");
+    const label=date.toLocaleDateString("pt-BR",{month:"short"}).replace(".","");
+    const rows=transactions.filter(t=>String(t.transaction_date).startsWith(key));
+    const income=rows.filter(t=>t.type==="income").reduce((sum,t)=>sum+Number(t.amount),0);
+    const expense=rows.filter(t=>t.type==="expense").reduce((sum,t)=>sum+Number(t.amount),0);
+    months.push({key,label,income,expense});
+  }
+  const max=Math.max(1,...months.flatMap(m=>[m.income,m.expense]));
+  host.innerHTML=months.map(m=>{
+    const inHeight=m.income?Math.max(3,m.income/max*100):0;
+    const outHeight=m.expense?Math.max(3,m.expense/max*100):0;
+    return '<div class="trend-column" title="'+escapeHtml(m.label)+'"><div class="trend-bars"><i class="trend-bar income-bar" style="height:'+inHeight+'%" title="Receitas: '+brl(m.income)+'"></i><i class="trend-bar expense-bar" style="height:'+outHeight+'%" title="Despesas: '+brl(m.expense)+'"></i></div><small>'+escapeHtml(m.label)+'</small></div>';
+  }).join("");
+}
+
 function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function rowHtml(t){const sign=t.type==="income"?"+":"−",cls=t.type==="income"?"amount-in":"amount-out";return '<tr><td><b>'+escapeHtml(t.description)+'</b></td><td>'+escapeHtml(t.category)+'</td><td>'+new Date(t.transaction_date+"T12:00:00").toLocaleDateString("pt-BR")+'</td><td>'+escapeHtml(t.owner_label)+'</td><td class="'+cls+'">'+sign+" "+brl(t.amount)+'</td><td><button class="table-action" data-edit="'+t.id+'">Editar</button><button class="table-action" data-delete="'+t.id+'">Excluir</button></td></tr>'}
 function renderHistory(){const type=$("filterType").value,month=$("filterMonth").value;const filtered=transactions.filter(t=>(type==="all"||t.type===type)&&(!month||t.transaction_date.startsWith(month)));$("allRows").innerHTML=filtered.length?filtered.map(t=>'<tr><td><b>'+escapeHtml(t.description)+'</b></td><td>'+escapeHtml(t.category)+'</td><td>'+escapeHtml(t.payment_method)+'</td><td>'+new Date(t.transaction_date+"T12:00:00").toLocaleDateString("pt-BR")+'</td><td>'+escapeHtml(t.owner_label)+'</td><td class="'+(t.type==="income"?"amount-in":"amount-out")+'">'+(t.type==="income"?"+":"−")+" "+brl(t.amount)+'</td><td><button class="table-action" data-edit="'+t.id+'">Editar</button><button class="table-action" data-delete="'+t.id+'">Excluir</button></td></tr>').join(""):'<tr><td colspan="7" class="empty">Nenhuma movimentação encontrada.</td></tr>'}
