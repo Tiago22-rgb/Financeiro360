@@ -107,7 +107,8 @@ function portfolioVolatility(weights,vols){
 function optimizePortfolio(p,macro){
   const dailyCdi=Number(String(macro.find(x=>x.name==="CDI diário")?.value||"").replace("%","").replace(",","."));
   const selic=Number(String(macro.find(x=>x.name==="Selic meta")?.value||"").replace("%","").replace(",","."));
-  const ipcaRaw=String(macro.find(x=>x.name==="IPCA mensal")?.value||"").replace("%","").replace(",",".");\n  const monthlyIpca=ipcaRaw.trim()===""?NaN:Number(ipcaRaw);
+  const ipcaRaw=String(macro.find(x=>x.name==="IPCA mensal")?.value||"").replace("%","").replace(",",".");
+  const monthlyIpca=ipcaRaw.trim()===""?NaN:Number(ipcaRaw);
   const cdiAnnual=dailyCdi>0?(Math.pow(1+dailyCdi/100,252)-1)*100:selic;
   if(!Number.isFinite(cdiAnnual)||cdiAnnual<=0)throw new Error("O Banco Central não retornou um CDI/Selic válido. Atualize os dados de mercado e tente novamente.");
   const ipcaAnnual=Number.isFinite(monthlyIpca)?(Math.pow(1+monthlyIpca/100,12)-1)*100:4.5;
