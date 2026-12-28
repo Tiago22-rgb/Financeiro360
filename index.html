@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10251f"><meta name="description" content="Financeiro360 — controle financeiro compartilhado.">
+<title>Financeiro360</title><link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div id="app">
+<section class="auth-shell" id="authView">
+ <div class="auth-brand"><div class="logo">F<span>360</span></div><p>Clareza para suas escolhas. Controle para sua vida.</p></div>
+ <div class="auth-card">
+  <div class="eyebrow">SEU CONTROLE FINANCEIRO</div><h1 id="authTitle">Entre na sua conta</h1><p class="muted" id="authSubtitle">Acesse seu espaço financeiro compartilhado.</p>
+  <form id="authForm">
+   <label>E-mail<input id="authEmail" type="email" autocomplete="email" required placeholder="voce@email.com"></label>
+   <label>Senha<input id="authPassword" type="password" minlength="8" autocomplete="current-password" required placeholder="Mínimo de 8 caracteres"></label>
+   <button class="primary wide" id="authSubmit">Entrar</button>
+  </form>
+  <button class="text-button" id="authToggle">Ainda não tem conta? Criar cadastro</button>
+  <p class="notice" id="authMessage" role="status"></p>
+ </div>
+ <p class="auth-foot">Seus dados são privados e protegidos por acesso individual.</p>
+</section>
+
+<section id="appView" class="hidden">
+ <aside class="sidebar">
+  <div class="brand"><div class="logo">F<span>360</span></div><div><b>Financeiro360</b><small>CONTROLE INTELIGENTE</small></div></div>
+  <nav><button class="nav active" data-page="dashboard">◫ <span>Visão geral</span></button><button class="nav" data-page="transactions">↕ <span>Movimentações</span></button><button class="nav" data-page="settings">⚙ <span>Configurações</span></button></nav>
+  <div class="side-bottom"><div class="user-chip"><div class="avatar" id="avatar">U</div><div><b id="userEmail">Usuário</b><small>Conta conectada</small></div></div><button id="signOut" class="logout">Sair da conta ↗</button></div>
+ </aside>
+ <main class="main">
+  <header class="topbar"><div><div class="eyebrow" id="todayLabel">SEU RESUMO</div><h1 id="pageTitle">Visão geral</h1></div><div class="top-actions"><span class="sync-pill"><i></i> Sincronizado</span><button class="primary" id="quickAdd">+ Novo lançamento</button></div></header>
+  <div id="setupPanel" class="panel hidden"><h2>Crie seu espaço financeiro</h2><p>Cadastre um espaço para organizar as finanças e compartilhar com mais uma pessoa.</p><form id="householdForm" class="inline-form"><input id="householdName" required maxlength="80" placeholder="Ex.: Finanças da casa"><button class="primary">Criar espaço</button></form></div>
+  <div id="workspace" class="hidden">
+   <div class="workspace-bar"><div><span class="eyebrow">ESPAÇO COMPARTILHADO</span><b id="householdNameView">Meu espaço</b></div><button class="ghost" id="inviteOpen">Convidar pessoa +</button></div>
+   <section class="stats">
+    <article class="stat-card"><span>Receitas do mês</span><strong id="incomeTotal">R$ 0,00</strong><small>Entradas registradas</small></article>
+    <article class="stat-card"><span>Despesas do mês</span><strong id="expenseTotal">R$ 0,00</strong><small>Saídas registradas</small></article>
+    <article class="stat-card"><span>Saldo do mês</span><strong id="balanceTotal">R$ 0,00</strong><small>Receitas menos despesas</small></article>
+    <article class="stat-card highlight"><span>Meta de economia</span><strong id="goalTotal">R$ 1.000,00</strong><small id="goalProgress">Defina sua meta mensal</small></article>
+   </section>
+   <section class="content-grid">
+    <article class="panel budget-panel"><div class="panel-head"><div><span class="eyebrow">PLANEJAMENTO</span><h2>Orçamento do mês</h2></div><span class="month-tag" id="monthTag"></span></div><div class="budget-numbers"><div><small>Limite para despesas</small><b id="spendLimit">R$ 0,00</b></div><div><small>Disponível</small><b id="spendAvailable">R$ 0,00</b></div></div><div class="progress"><i id="budgetProgress"></i></div><p class="muted small" id="budgetCaption">Configure renda e meta para acompanhar seu orçamento.</p></article>
+    <article class="panel"><div class="panel-head"><div><span class="eyebrow">VISÃO DE GASTOS</span><h2>Por categoria</h2></div></div><div id="categories" class="category-list"><p class="empty">Sem despesas neste mês.</p></div></article>
+   </section>
+   <section class="panel recent-panel"><div class="panel-head"><div><span class="eyebrow">ACOMPANHAMENTO</span><h2>Últimas movimentações</h2></div><button class="text-button" data-goto="transactions">Ver todas →</button></div><div class="table-wrap"><table><thead><tr><th>Descrição</th><th>Categoria</th><th>Data</th><th>Responsável</th><th>Valor</th><th></th></tr></thead><tbody id="recentRows"><tr><td colspan="6" class="empty">Nenhum lançamento ainda.</td></tr></tbody></table></div></section>
+  </div>
+  <section id="transactionsPage" class="panel hidden"><div class="panel-head"><div><span class="eyebrow">HISTÓRICO</span><h2>Todas as movimentações</h2></div><button class="primary" id="addFromHistory">+ Novo lançamento</button></div><div class="filters"><select id="filterType"><option value="all">Todos os tipos</option><option value="expense">Despesas</option><option value="income">Receitas</option></select><input id="filterMonth" type="month"></div><div class="table-wrap"><table><thead><tr><th>Descrição</th><th>Categoria</th><th>Pagamento</th><th>Data</th><th>Responsável</th><th>Valor</th><th></th></tr></thead><tbody id="allRows"></tbody></table></div></section>
+  <section id="settingsPage" class="panel hidden"><span class="eyebrow">PREFERÊNCIAS</span><h2>Planejamento financeiro</h2><form id="settingsForm" class="settings-form"><label>Nome do espaço<input id="settingHouseholdName" maxlength="80" required></label><label>Meta mensal de economia (R$)<input id="settingGoal" type="number" min="0" step=".01" required></label><button class="primary">Salvar configurações</button></form><div class="divider"></div><h3>Compartilhamento</h3><p class="muted">O espaço aceita até duas pessoas. A outra pessoa precisa criar uma conta no Financeiro360 antes do convite.</p><button class="ghost" id="inviteOpen2">Convidar segunda pessoa</button></section>
+ </main>
+</section>
+</div>
+
+<dialog id="transactionDialog"><form id="transactionForm" method="dialog"><div class="dialog-head"><div><span class="eyebrow">REGISTRO FINANCEIRO</span><h2 id="transactionTitle">Novo lançamento</h2></div><button type="button" class="close" id="closeTransaction">×</button></div><input type="hidden" id="transactionId"><div class="form-grid"><label>Tipo<select id="txType"><option value="expense">Despesa</option><option value="income">Receita</option></select></label><label>Valor (R$)<input id="txAmount" type="number" min=".01" step=".01" required placeholder="0,00"></label><label class="span2">Descrição<input id="txDescription" required maxlength="100" placeholder="Ex.: Mercado, salário, aluguel"></label><label>Categoria<select id="txCategory"><option>Alimentação</option><option>Moradia</option><option>Transporte</option><option>Saúde</option><option>Educação</option><option>Lazer</option><option>Compras</option><option>Contas</option><option>Salário</option><option>Investimentos</option><option>Outros</option></select></label><label>Forma de pagamento<select id="txPayment"><option>PIX</option><option>Débito</option><option>Crédito</option><option>Dinheiro</option><option>Boleto</option><option>Transferência</option><option>Outro</option></select></label><label>Data<input id="txDate" type="date" required></label><label>Responsável<select id="txOwner"><option>Pessoa 1</option><option>Pessoa 2</option><option>Compartilhada</option></select></label><label class="span2">Observação (opcional)<input id="txNote" maxlength="500" placeholder="Detalhes adicionais"></label></div><p class="notice" id="txMessage"></p><div class="dialog-actions"><button type="button" class="ghost" id="cancelTransaction">Cancelar</button><button class="primary" id="saveTransaction">Salvar lançamento</button></div></form></dialog>
+<dialog id="inviteDialog"><form id="inviteForm" method="dialog"><div class="dialog-head"><div><span class="eyebrow">ESPAÇO COMPARTILHADO</span><h2>Convidar pessoa</h2></div><button type="button" class="close" id="closeInvite">×</button></div><p class="muted">Informe o e-mail da conta já cadastrada da outra pessoa.</p><label>E-mail<input id="inviteEmail" type="email" required placeholder="pessoa@email.com"></label><p class="notice" id="inviteMessage"></p><div class="dialog-actions"><button type="button" class="ghost" id="cancelInvite">Cancelar</button><button class="primary">Enviar convite</button></div></form></dialog>
+<div id="toast" role="status" class="toast"></div>
+<script src="app.js"></script>
+</body></html>
