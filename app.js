@@ -41,4 +41,22 @@ document.querySelectorAll(".nav").forEach(n=>n.addEventListener("click",()=>navi
 $("settingsForm").addEventListener("submit",async e=>{e.preventDefault();const name=$("settingHouseholdName").value.trim(),goal=Number($("settingGoal").value);const {error}=await db.from("households").update({name,monthly_goal:goal}).eq("id",household.id);if(error){toast(friendlyError(error));return}household.name=name;household.monthly_goal=goal;$("householdNameView").textContent=name;renderDashboard();toast("Configurações salvas.")});
 function openInvite(){$("inviteEmail").value="";message("inviteMessage","");$("inviteDialog").showModal()}$("inviteOpen").onclick=$("inviteOpen2").onclick=openInvite;$("closeInvite").onclick=$("cancelInvite").onclick=()=>$("inviteDialog").close();
 $("inviteForm").addEventListener("submit",async e=>{e.preventDefault();const email=$("inviteEmail").value.trim();try{const {error}=await db.rpc("invite_household_member",{p_household_id:household.id,p_email:email});if(error)throw error;$("inviteDialog").close();toast("Pessoa adicionada ao espaço compartilhado.")}catch(err){message("inviteMessage",friendlyError(err),true)}});
+
+$("telegramLinkButton").addEventListener("click",async()=>{
+  const button=$("telegramLinkButton"),output=$("telegramLinkCode");
+  button.disabled=true;output.textContent="Gerando código…";
+  try{
+    const values=new Uint32Array(1);crypto.getRandomValues(values);
+    const code=String(100000+(values[0]%900000));
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(code));
+    const codeHash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
+    await db.from("telegram_link_codes").delete().eq("user_id",currentUser.id);
+    const {error}=await db.from("telegram_link_codes").insert({user_id:currentUser.id,code_hash:codeHash});
+    if(error)throw error;
+    output.textContent=code+" — válido por 15 minutos. Envie ao bot: /link "+code;
+    toast("Código de vinculação gerado.");
+  }catch(err){output.textContent=friendlyError(err);toast(friendlyError(err))}
+  finally{button.disabled=false}
+});
+
 boot();
