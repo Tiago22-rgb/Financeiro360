@@ -148,6 +148,8 @@ async function renderAdvisorReport(p){
     const macro=data?.macro||[];
     const result=optimizePortfolio(p,macro);
     const initial=Number(p.initial_amount||0),monthly=Number(p.monthly_contribution||0),months=Number(p.horizon_months||1);
+    const portfolioCurrent=investmentPositions.reduce((s,x)=>s+Number(x.current_value||0),0);
+    const startingCapital=initial+portfolioCurrent;
     const goal=Number(household?.target_amount||0);
     const best=result.best;
     const baseValue=futureValue(startingCapital,monthly,months,best.expected);
