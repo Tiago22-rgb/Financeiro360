@@ -107,7 +107,7 @@ function portfolioVolatility(weights,vols){
 function optimizePortfolio(p,macro){
   const dailyCdi=Number(String(macro.find(x=>x.name==="CDI diário")?.value||"").replace("%","").replace(",","."));
   const selic=Number(String(macro.find(x=>x.name==="Selic meta")?.value||"").replace("%","").replace(",","."));
-  const monthlyIpca=Number(String(macro.find(x=>x.name==="IPCA mensal")?.value||"").replace("%","").replace(",","."));
+  const ipcaRaw=String(macro.find(x=>x.name==="IPCA mensal")?.value||"").replace("%","").replace(",",".");\n  const monthlyIpca=ipcaRaw.trim()===""?NaN:Number(ipcaRaw);
   const cdiAnnual=dailyCdi>0?(Math.pow(1+dailyCdi/100,252)-1)*100:selic;
   if(!Number.isFinite(cdiAnnual)||cdiAnnual<=0)throw new Error("O Banco Central não retornou um CDI/Selic válido. Atualize os dados de mercado e tente novamente.");
   const ipcaAnnual=Number.isFinite(monthlyIpca)?(Math.pow(1+monthlyIpca/100,12)-1)*100:4.5;
@@ -119,7 +119,7 @@ function optimizePortfolio(p,macro){
   if(months<=12)maxVariable=0;else if(months<=36)maxVariable=Math.min(maxVariable,20);else if(months<=60)maxVariable=Math.min(maxVariable,45);
   if(p.objective==="reserva"||p.liquidity_need==="imediata")maxVariable=0;
   const maxCrypto=risk==="arrojado"&&months>60&&p.liquidity_need!=="imediata"&&p.objective!=="reserva"?5:0;
-  const lambda=risk==="conservador"?.28:risk==="moderado"?.16:.08;
+  const lambda=risk==="conservador" ? 0.28 : risk==="moderado" ? 0.16 : 0.08;
   const candidates=[];
   for(let fixed=0;fixed<=100;fixed+=5)for(let inflation=0;inflation<=100-fixed;inflation+=5)for(let equity=0;equity<=100-fixed-inflation;equity+=5){
     const crypto=100-fixed-inflation-equity;
@@ -150,15 +150,15 @@ async function renderAdvisorReport(p){
     const initial=Number(p.initial_amount||0),monthly=Number(p.monthly_contribution||0),months=Number(p.horizon_months||1);
     const goal=Number(household?.target_amount||0);
     const best=result.best;
-    const baseValue=futureValue(initial,monthly,months,best.expected);
-    const downValue=futureValue(initial,monthly,months,best.down);
-    const upValue=futureValue(initial,monthly,months,best.up);
-    const contributed=initial+monthly*months;
+    const baseValue=futureValue(startingCapital,monthly,months,best.expected);
+    const downValue=futureValue(startingCapital,monthly,months,best.down);
+    const upValue=futureValue(startingCapital,monthly,months,best.up);
+    const contributed=startingCapital+monthly*months;
     const fmt=n=>Number(n).toLocaleString("pt-BR",{maximumFractionDigits:1});
     const allocNames=["Pós-fixado / liquidez","Proteção inflacionária (IPCA+)","Renda variável diversificada","Criptoativos"];
     const allocation=best.weights.map((pct,i)=>({name:allocNames[i],pct})).filter(x=>x.pct>0);
     const objectiveNames={reserva:"Reserva de emergência",moradia:"Compra de imóvel ou bem",renda:"Renda futura",crescimento:"Crescimento do patrimônio",aposentadoria:"Aposentadoria / longo prazo"};
-    const strategy=(x)=>futureValue(initial,monthly,months,x.expected);
+    const strategy=(x)=>futureValue(startingCapital,monthly,months,x.expected);
     const strategies=[{name:"Mais defensiva",item:result.defensive},{name:"Melhor equilíbrio calculado",item:best},{name:"Maior exposição permitida a risco",item:result.growth}];
     const portfolioTotal=investmentPositions.reduce((s,x)=>s+Number(x.invested_amount||0),0);
     const fixedNow=investmentPositions.filter(x=>x.asset_type==="renda_fixa").reduce((s,x)=>s+Number(x.invested_amount||0),0);
@@ -169,9 +169,9 @@ async function renderAdvisorReport(p){
     if(portfolioTotal>0)warnings.push("Sua carteira atual foi considerada apenas para comparação de composição; os ativos não foram reprecificados individualmente nesta análise.");
     host.innerHTML='<div class="advisor-verdict"><span class="eyebrow">CONCLUSÃO DO MOTOR QUANTITATIVO</span><h3>'+ (best.weights[0]>=80?'Eu priorizaria renda fixa pós-fixada neste cenário.':best.weights[2]+best.weights[3]>=35?'O cenário calculado favorece uma carteira diversificada com participação relevante em renda variável.':'Eu priorizaria uma combinação de renda fixa e proteção contra inflação.')+'</h3><p>Entre '+result.combinations+' combinações válidas, esta apresentou a maior pontuação de retorno ajustado ao risco dentro dos limites do seu perfil, prazo e liquidez.</p></div>'+
     '<div class="advisor-summary"><div><small>Objetivo</small><b>'+escapeHtml(objectiveNames[p.objective]||p.objective)+'</b></div><div><small>Prazo</small><b>'+months+' meses</b></div><div><small>CDI anualizado observado</small><b>'+fmt(result.cdiAnnual)+'%</b></div></div>'+
-    '<h3>Alocação que o modelo selecionou</h3><div class="advisor-allocation">'+allocation.map(x=>'<div class="advisor-allocation-row"><div><span>'+x.name+'</span><b>'+fmt(x.pct)+'%</b></div><div class="advisor-track"><i style="width:'+x.pct+'%"></i></div><small>Valor inicial: '+brl(initial*x.pct/100)+' • Aporte mensal: '+brl(monthly*x.pct/100)+'</small></div>').join("")+'</div>'+
+    '<h3>Alocação que o modelo selecionou</h3><div class="advisor-allocation">'+allocation.map(x=>'<div class="advisor-allocation-row"><div><span>'+x.name+'</span><b>'+fmt(x.pct)+'%</b></div><div class="advisor-track"><i style="width:'+x.pct+'%"></i></div><small>Valor inicial: '+brl(startingCapital*x.pct/100)+' • Aporte mensal: '+brl(monthly*x.pct/100)+'</small></div>').join("")+'</div>'+
     '<h3>Quanto isso poderia representar no seu prazo</h3><div class="advisor-scenarios"><article><small>Cenário desfavorável</small><b>'+brl(downValue)+'</b><span>Premissas de estresse, não pior caso.</span></article><article class="advisor-scenario-main"><small>Cenário central do modelo</small><b>'+brl(baseValue)+'</b><span>Retorno anual nominal assumido: '+fmt(best.expected)+'%.</span></article><article><small>Cenário favorável</small><b>'+brl(upValue)+'</b><span>Premissas otimistas, não previsão.</span></article></div>'+
-    (goal>0?'<div class="advisor-goal"><b>Meta cadastrada: '+brl(goal)+'</b><span>'+ (baseValue>=goal?'No cenário central, a projeção supera a meta em '+brl(baseValue-goal)+'.':'No cenário central, ainda faltariam '+brl(goal-baseValue)+' para a meta.')+'</span><small>Total de aportes sem rendimento: '+brl(contributed)+'</small></div>':'')+
+    (goal>0?'<div class="advisor-goal"><b>Meta cadastrada: '+brl(goal)+'</b><span>'+ (baseValue>=goal?'No cenário central, a projeção supera a meta em '+brl(baseValue-goal)+'.':'No cenário central, ainda faltariam '+brl(goal-baseValue)+' para a meta.')+'</span><small>Total considerado sem rendimento: '+brl(contributed)+'</small></div>':'')+
     '<h3>Comparação entre estratégias</h3><div class="advisor-strategy-table">'+strategies.map(s=>'<div><span>'+s.name+'</span><b>'+brl(strategy(s.item))+'</b><small>Retorno assumido '+fmt(s.item.expected)+'% a.a. • volatilidade estimada '+fmt(s.item.volatility)+'% a.a.</small></div>').join("")+'</div>'+
     '<h3>O que o modelo observou</h3><p class="muted small">CDI anualizado a partir da última taxa diária divulgada pelo Banco Central: '+fmt(result.cdiAnnual)+'%. Selic meta informada: '+(Number.isFinite(result.selic)&&result.selic>0?fmt(result.selic)+'%':'indisponível')+'. IPCA mensal mais recente anualizado matematicamente: '+fmt(result.ipcaAnnual)+'% (não é projeção oficial de inflação).</p>'+
     (warnings.length?'<ul class="advisor-warnings">'+warnings.map(x=>'<li>'+escapeHtml(x)+'</li>').join("")+'</ul>':'')+
