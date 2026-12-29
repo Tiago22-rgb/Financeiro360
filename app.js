@@ -326,15 +326,25 @@ $("advisorForm").addEventListener("submit",async e=>{
 function renderInvestments(){const applied=investmentPositions.reduce((s,p)=>s+Number(p.invested_amount||0),0),current=investmentPositions.reduce((s,p)=>s+Number(p.current_value||0),0);$("investedTotal").textContent=brl(applied);$("currentInvestedTotal").textContent=brl(current);$("investmentProfit").textContent=brl(current-applied);$("investmentList").innerHTML=investmentPositions.length?investmentPositions.map(p=>'<article class="investment-row"><div class="investment-main"><b>'+escapeHtml(p.asset_name)+'</b><small>'+escapeHtml(p.asset_symbol||p.asset_type.toUpperCase())+' • '+escapeHtml(p.institution||"Instituição não informada")+'</small></div><div><small>Aplicado</small><b>'+brl(p.invested_amount)+'</b></div><div><small>Valor atual</small><b>'+brl(p.current_value)+'</b></div><div class="'+(Number(p.current_value)>=Number(p.invested_amount)?"amount-in":"amount-out")+'"><small>Resultado</small><b>'+brl(Number(p.current_value)-Number(p.invested_amount))+'</b></div><button class="table-action" data-remove-investment="'+p.id+'">Excluir</button></article>').join(""):'<p class="empty">Você ainda não cadastrou investimentos. Clique em “Novo investimento” para começar.</p>';calculateSimulation();renderMarketCompareOptions()}
 function renderMarketCompareOptions(){
  const select=$("marketComparePosition");if(!select)return;
- const eligible=investmentPositions.filter(p=>p.asset_type==="renda_fixa");select.replaceChildren();
- if(!eligible.length){const option=document.createElement("option");option.value="";option.textContent="Cadastre um investimento de renda fixa";select.appendChild(option);return}
- for(const p of eligible){const o=document.createElement("option");o.value=p.id;o.textContent=p.asset_name+(p.institution?" · "+p.institution:"");select.appendChild(o)}
+ const eligible=investmentPositions.filter(p=>p.asset_type==="renda_fixa");
+ select.replaceChildren();
+ if(eligible.length){
+  const group=document.createElement("optgroup");group.label="Investimentos cadastrados";
+  for(const p of eligible){const o=document.createElement("option");o.value="position:"+p.id;o.textContent=p.asset_name+(p.institution?" · "+p.institution:"");group.appendChild(o)}
+  select.appendChild(group);
+ }
+ const manual=document.createElement("optgroup");manual.label="Comparar sem cadastrar";
+ const options=[["CDB","CDB"],["LCI/LCA","LCI ou LCA"],["Tesouro Selic","Tesouro Selic"],["Tesouro Prefixado","Tesouro Prefixado"],["Tesouro IPCA+","Tesouro IPCA+"],["Poupança","Poupança"],["Fundo de renda fixa","Fundo de renda fixa"],["Outro investimento","Outro investimento"]];
+ for(const [label,value] of options){const o=document.createElement("option");o.value="manual:"+value;o.textContent=label;manual.appendChild(o)}
+ select.appendChild(manual);
+ if(!eligible.length)select.value="manual:CDB";
 }
 function renderMarketComparison(data,position){
  const host=$("marketComparisonResults");if(!host)return;host.replaceChildren();
  const intro=document.createElement("div");intro.className="market-comparison-current";
- const title=document.createElement("b");title.textContent="Sua posição: "+position.asset_name;
- const meta=document.createElement("span");meta.textContent="Aplicado "+brl(position.invested_amount)+" · Valor atual informado "+brl(position.current_value);intro.append(title,meta);host.appendChild(intro);
+ const title=document.createElement("b");title.textContent="Referência atual: "+position.asset_name;
+ const meta=document.createElement("span");meta.textContent=position.invested_amount>0?"Aplicado "+brl(position.invested_amount)+" · Valor atual informado "+brl(position.current_value):"Comparação de referência. Você não precisa cadastrar ou informar valores para consultar as alternativas.";
+ intro.append(title,meta);host.appendChild(intro);
  const cards=document.createElement("div");cards.className="market-comparison-cards";
  for(const item of (data.alternatives||[])){
   const card=document.createElement("article");card.className="market-comparison-card";
@@ -348,15 +358,22 @@ function renderMarketComparison(data,position){
  }
  host.appendChild(cards);
  const source=document.createElement("small");source.className="market-comparison-source";source.textContent="Dados do Tesouro Nacional · Data-base: "+(data.base_date||"não informada")+" · Consulta: "+new Date(data.checked_at).toLocaleString("pt-BR");host.appendChild(source);
- const caution=document.createElement("p");caution.className="market-comparison-caution";caution.textContent="A taxa do título não é uma promessa de retorno. Em venda antecipada, o preço pode oscilar. O comparador ainda não calcula o retorno líquido individual do seu produto atual, pois essa taxa não está cadastrada na carteira.";host.appendChild(caution)
+ const caution=document.createElement("p");caution.className="market-comparison-caution";caution.textContent="Estas são referências de títulos públicos, não uma promessa de rentabilidade superior ao produto atual. Taxas de títulos com indexadores diferentes não são diretamente equivalentes. Venda antecipada pode gerar oscilação de preço. O retorno líquido depende de impostos, prazo e custos.";host.appendChild(caution)
 }
 $("runMarketComparison")?.addEventListener("click",async()=>{
- const button=$("runMarketComparison"),id=$("marketComparePosition")?.value,position=investmentPositions.find(p=>p.id===id),horizon=Math.max(1,Math.min(600,Number($("marketCompareHorizon")?.value)||24)),host=$("marketComparisonResults");
- if(!position){toast("Cadastre ou selecione uma posição de renda fixa.");return}
- button.disabled=true;host.innerHTML='<p class="muted small">Consultando as taxas oficiais do Tesouro Nacional…</p>';
- try{const {data,error}=await db.functions.invoke("market-data",{body:{action:"treasury_alternatives",horizon_months:horizon,selected_name:position.asset_name}});if(error)throw error;if(!data?.alternatives?.length)throw new Error("A fonte não retornou títulos compatíveis neste momento.");renderMarketComparison(data,position)}
- catch(err){host.textContent="Não foi possível carregar as alternativas: "+friendlyError(err)+". Tente novamente mais tarde."}
- finally{button.disabled=false}
+ const button=$("runMarketComparison"),selected=$("marketComparePosition")?.value||"",horizon=Math.max(1,Math.min(600,Number($("marketCompareHorizon")?.value)||24)),host=$("marketComparisonResults");
+ let position=null,selectedName="";
+ if(selected.startsWith("position:")){position=investmentPositions.find(p=>p.id===selected.slice(9));selectedName=position?.asset_name||""}
+ else if(selected.startsWith("manual:")){selectedName=selected.slice(7);position={asset_name:selectedName,invested_amount:0,current_value:0}}
+ if(!position){host.textContent="Selecione seu investimento atual ou escolha uma opção de referência.";return}
+ button.disabled=true;button.textContent="Consultando mercado…";host.innerHTML='<p class="muted small">Consultando as taxas oficiais do Tesouro Nacional. A primeira consulta pode levar alguns segundos…</p>';
+ try{
+  const {data,error}=await db.functions.invoke("market-data",{body:{action:"treasury_alternatives",horizon_months:horizon,selected_name:selectedName}});
+  if(error)throw error;
+  if(!data?.alternatives||data.alternatives.length!==2)throw new Error(data?.error||"A fonte não retornou duas alternativas válidas.");
+  renderMarketComparison(data,position)
+ }catch(err){host.replaceChildren();const msg=document.createElement("p");msg.className="market-comparison-error";msg.textContent="Não foi possível consultar o Tesouro Nacional: "+(err?.message||friendlyError(err)||"erro inesperado")+". Tente novamente em instantes.";host.appendChild(msg)}
+ finally{button.disabled=false;button.textContent="Buscar alternativas"}
 });
 function calculateSimulation(){const initial=Math.max(0,Number($("simInitial")?.value||0)),monthly=Math.max(0,Number($("simMonthly")?.value||0)),annual=Number($("simRate")?.value||0),months=Math.max(1,Math.min(600,Number($("simMonths")?.value||1)));if(annual<=-100||annual>1000)return;const r=Math.pow(1+annual/100,1/12)-1;let balance=initial;for(let i=0;i<months;i++)balance=balance*(1+r)+monthly;const contributed=initial+monthly*months;$("simResult").textContent=brl(balance);$("simContributed").textContent=brl(contributed);$("simEarnings").textContent=brl(balance-contributed)}
 ["simInitial","simMonthly","simRate","simMonths"].forEach(id=>$(id)?.addEventListener("input",calculateSimulation));
