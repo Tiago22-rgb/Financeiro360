@@ -287,3 +287,28 @@ button:active{transform:translateY(1px)}.primary{letter-spacing:.01em}
 @media(max-width:1050px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"balance balance" "income expense" "goal goal";grid-template-rows:auto}.stats .stat-card:nth-child(3){min-height:155px}.stats .stat-card:nth-child(4){min-height:105px}}
 @media(max-width:700px){.topbar:after{bottom:-11px}.stats{gap:9px;margin:21px 0 14px;grid-template-areas:"balance balance" "income expense" "goal goal"}.stats .stat-card{min-height:108px;padding:15px}.stats .stat-card:nth-child(3){min-height:150px;padding:22px}.stats .stat-card:nth-child(3) strong{font-size:30px}.stats .stat-card:nth-child(3):before{width:170px;height:170px;right:-58px;top:-48px}.stats .stat-card:nth-child(3):after{right:16px;bottom:12px}.stats .stat-card:nth-child(4){min-height:100px}.trend-chart{height:185px}.trend-bars{height:145px}.ai-hero:after{right:10px;font-size:64px}}
 @media(max-width:430px){.stats .stat-card:nth-child(3) strong{font-size:26px}.stats .stat-card span{font-size:8px}.stat-card small{font-size:9px}}
+
+/* RADAR 360 — PROACTIVE FINANCIAL INTELLIGENCE */
+.radar360-panel{border-color:rgba(78,224,199,.28);background:radial-gradient(ellipse at 0% 0%,rgba(54,205,177,.10),transparent 42%),linear-gradient(145deg,rgba(13,33,45,.97),rgba(8,23,35,.98))}
+.radar360-panel>.panel-head{align-items:flex-start;margin-bottom:20px}.radar360-panel>.panel-head h2{font-size:clamp(19px,2vw,25px);margin:7px 0 5px;letter-spacing:-.8px}.radar360-panel>.panel-head p{margin:0;max-width:490px}
+.radar-layout{display:grid;grid-template-columns:minmax(190px,.72fr) minmax(0,2fr);gap:15px}
+.radar-score{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;min-height:220px;padding:22px;border:1px solid rgba(81,220,196,.25);border-radius:15px;background:linear-gradient(145deg,rgba(15,67,66,.65),rgba(11,31,46,.85))}
+.radar-score:after{content:"360°";position:absolute;right:-6px;top:15px;font:600 48px 'IBM Plex Mono',monospace;color:rgba(144,255,225,.055);letter-spacing:-5px}
+.radar-score.alert{border-color:rgba(255,131,147,.28);background:linear-gradient(145deg,rgba(78,38,52,.48),rgba(11,31,46,.85))}
+.radar-score.steady{border-color:rgba(255,199,117,.25);background:linear-gradient(145deg,rgba(75,60,35,.42),rgba(11,31,46,.85))}
+.radar-score .eyebrow{font-size:9px}.radar-score-line{display:flex;align-items:baseline;gap:5px;margin:12px 0 7px}.radar-score-line strong{font:600 58px 'Space Grotesk',sans-serif;letter-spacing:-4px;color:#eafff8}.radar-score-line span{font:12px 'IBM Plex Mono',monospace;color:#86aaa9}
+.radar-meter{height:7px;border-radius:9px;background:rgba(125,175,181,.16);overflow:hidden;margin-bottom:12px}.radar-meter i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#48d7b1,#58dcf0);box-shadow:0 0 15px rgba(74,230,193,.3)}
+.radar-score.alert .radar-meter i{background:linear-gradient(90deg,#f0a45c,#ff7185)}.radar-score.steady .radar-meter i{background:linear-gradient(90deg,#f0c16a,#68d9ce)}
+.radar-score>b{font-size:15px;color:#e8fbf8}.radar-score>small{font-size:10px;color:#88a9b1;margin-top:5px}
+.radar-insights{display:flex;flex-direction:column;gap:16px;min-width:0}
+.radar-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.radar-metrics article{display:flex;flex-direction:column;gap:6px;min-width:0;padding:15px 13px;border:1px solid rgba(105,184,195,.15);border-radius:12px;background:rgba(4,18,28,.48)}
+.radar-metrics small{font:9px 'IBM Plex Mono',monospace;letter-spacing:.3px;color:#86aab2;text-transform:uppercase}.radar-metrics strong{font-size:clamp(15px,1.7vw,21px);color:#effbf9;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.radar-metrics span{font-size:9px;color:#7f9da6;line-height:1.4}
+.radar-pillars{display:grid;gap:10px;padding:3px 2px}
+.radar-pillars>div{display:grid;grid-template-columns:minmax(100px,1fr) minmax(80px,1.6fr) 40px;align-items:center;gap:10px}
+.radar-pillars span{font-size:10px;color:#a9c3c9}.radar-pillars>div>div{height:6px;background:rgba(107,163,175,.16);border-radius:8px;overflow:hidden}.radar-pillars i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#3edbb2,#4ccbe8)}.radar-pillars b{font:10px 'IBM Plex Mono',monospace;color:#9cc8c9;text-align:right}
+.radar-action{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:15px;padding:16px 18px;border:1px solid rgba(78,221,192,.24);border-radius:13px;background:linear-gradient(100deg,rgba(21,80,73,.36),rgba(12,39,51,.48))}
+.radar-action .eyebrow{font-size:9px}.radar-action p{margin:6px 0 0;color:#d6efeb;font-size:13px;line-height:1.55}.radar-action-mark{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:rgba(67,213,181,.13);color:#62e9c5;font-size:20px}
+.radar-more{margin-top:13px;color:#8caab2;font-size:11px}.radar-more summary{cursor:pointer;display:inline-block;color:#75dcca;transition:color .2s}.radar-more summary:hover{color:#b1ffed}.radar-more ul{padding-left:19px;line-height:1.8;color:#b4cbd0}.radar-more p{line-height:1.6;max-width:850px}
+@media(max-width:900px){.radar-layout{grid-template-columns:1fr}.radar-score{min-height:175px}.radar-score-line strong{font-size:50px}}
+@media(max-width:520px){.radar360-panel>.panel-head{flex-wrap:wrap}.radar-metrics{grid-template-columns:1fr}.radar-metrics article{padding:12px}.radar-pillars>div{grid-template-columns:105px minmax(60px,1fr) 35px;gap:7px}.radar-action{padding:13px}.radar-action p{font-size:12px}}
