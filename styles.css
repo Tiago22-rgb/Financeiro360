@@ -39,7 +39,7 @@
 
 .passkey-button[hidden]{display:none}
 
-/* Financeiro360 — identidade visual premium */
+/* Financeiro360 — identidade visual premium v2 */
 :root{--ink:#17252b;--muted:#74828a;--green:#087f5b;--deep:#10242b;--mint:#e8f5ef;--line:#e6eceb;--bg:#f3f6f5;--white:#fff;--red:#c65353;--shadow:0 10px 32px rgba(19,43,48,.055);--shadow-hover:0 16px 38px rgba(19,43,48,.10)}
 body{background:linear-gradient(135deg,#f5f8f7,#f0f4f3 55%,#f7f8f6);color:var(--ink);font-size:14px;letter-spacing:-.01em}
 button,input,select,textarea{font-family:inherit}button{transition:background .18s,border-color .18s,transform .18s,box-shadow .18s}
