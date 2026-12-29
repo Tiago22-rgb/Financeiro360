@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#07111a"><meta name="description" content="Financeiro360 — controle financeiro compartilhado.">
-<title>Financeiro360</title><link rel="stylesheet" href="styles.css?v=20261229-copilot1">
+<title>Financeiro360</title><link rel="stylesheet" href="styles.css?v=20261229-actionplans1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 </head>
 <body>
@@ -103,5 +103,5 @@
 <dialog id="investmentDialog"><form id="investmentForm" method="dialog"><div class="dialog-head"><div><span class="eyebrow">MINHA CARTEIRA</span><h2>Novo investimento</h2></div><button type="button" class="close" id="closeInvestment">×</button></div><div class="form-grid"><label>Segmento<select id="invType"><option value="acao">Ação</option><option value="fii">FII</option><option value="etf">ETF</option><option value="fundo">Fundo</option><option value="renda_fixa">Renda fixa (CDB, LCI, LCA etc.)</option><option value="cripto">Criptomoeda</option><option value="cambio">Câmbio</option><option value="outro">Outro</option></select></label><label>Ativo / produto<input id="invName" required maxlength="100" placeholder="Ex.: Tesouro Selic 2029"></label><label>Ticker / código (opcional)<input id="invSymbol" maxlength="20" placeholder="Ex.: PETR4 ou BTC"></label><label>Instituição<input id="invInstitution" maxlength="100" placeholder="Ex.: Banco ou corretora"></label><label>Valor aplicado (R$)<input id="invAmount" type="number" min="0.01" step=".01" required></label><label>Valor atual (R$)<input id="invCurrent" type="number" min="0" step=".01" required></label><label>Quantidade (opcional)<input id="invQuantity" type="number" min="0" step=".00000001" value="0"></label><label>Preço médio (opcional)<input id="invAverage" type="number" min="0" step=".00000001" value="0"></label></div><p class="notice" id="investmentMessage"></p><div class="dialog-actions"><button type="button" class="ghost" id="cancelInvestment">Cancelar</button><button class="primary">Salvar investimento</button></div></form></dialog>
 <dialog id="inviteDialog"><form id="inviteForm" method="dialog"><div class="dialog-head"><div><span class="eyebrow">ESPAÇO COMPARTILHADO</span><h2>Convidar pessoa</h2></div><button type="button" class="close" id="closeInvite">×</button></div><p class="muted">Informe o e-mail da conta já cadastrada da outra pessoa.</p><label>E-mail<input id="inviteEmail" type="email" required placeholder="pessoa@email.com"></label><p class="notice" id="inviteMessage"></p><div class="dialog-actions"><button type="button" class="ghost" id="cancelInvite">Cancelar</button><button class="primary">Enviar convite</button></div></form></dialog>
 <div id="toast" role="status" class="toast"></div>
-<script src="app.js?v=20261229-radar1"></script>
+<script src="app.js?v=20261229-actionplans1"></script>
 </body></html>
