@@ -332,3 +332,15 @@ button:active{transform:translateY(1px)}.primary{letter-spacing:.01em}
 .behavior-recurring strong{color:var(--text,#e5edf5);white-space:nowrap;font-size:.9rem}
 .behavior-foot{margin:16px 0 0;line-height:1.55}
 @media(max-width:760px){.behavior-grid{grid-template-columns:1fr}.behavior-head{flex-direction:column}.behavior-head .month-tag{align-self:flex-start}}
+
+
+/* FINANCEIRO360 — COPILOT ACTION CENTER */
+.copilot-intro{display:flex;align-items:center;gap:12px;padding:15px 17px;margin:0 0 14px;border:1px solid rgba(69,211,190,.22);border-radius:16px;background:linear-gradient(110deg,rgba(24,184,163,.10),rgba(112,91,220,.08))}
+.copilot-spark{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:12px;background:rgba(55,211,190,.13);color:#6be4d1;font-size:1.2rem}
+.copilot-intro b,.copilot-intro small{display:block}
+.copilot-intro b{font-size:.94rem;letter-spacing:-.01em}
+.copilot-intro small{margin-top:3px;color:var(--muted,#94a3b8);font-size:.78rem;line-height:1.45}
+.ai-suggestions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.ai-suggestions button{min-height:44px;text-align:left;line-height:1.35;padding:11px 13px;border-radius:13px;border:1px solid rgba(116,148,170,.22);background:rgba(255,255,255,.035);color:var(--text,#e5edf5);transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.ai-suggestions button:hover{transform:translateY(-2px);border-color:rgba(72,215,194,.55);background:rgba(44,191,170,.09)}
+@media(max-width:600px){.ai-suggestions{grid-template-columns:1fr}}
