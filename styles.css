@@ -490,3 +490,20 @@ table{max-width:100%}
  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
  .scenario-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+.market-history-panel{overflow:hidden;border-color:rgba(73,211,190,.2);background:radial-gradient(ellipse at 100% 0%,rgba(56,137,204,.08),transparent 40%),linear-gradient(145deg,rgba(13,32,46,.96),rgba(9,24,37,.98))}
+.market-history-controls{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end;margin:18px 0}
+.market-history-controls label{display:grid;gap:7px;color:#9bb6bd;font-size:11px}
+.market-history-controls select{width:100%;min-width:0;padding:12px;border:1px solid rgba(110,188,199,.2);border-radius:11px;background:rgba(3,16,27,.68);color:#effcf9}
+.market-history-controls button{min-height:43px;white-space:nowrap}
+.market-history-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.market-history-stat{padding:13px;border:1px solid rgba(104,178,190,.18);border-radius:12px;background:rgba(4,17,28,.55);min-width:0}
+.market-history-stat small,.market-history-stat span{display:block;color:#91aab3;font-size:10px}
+.market-history-stat b{display:block;margin:7px 0;color:#79e5ca;font:600 21px 'Space Grotesk',sans-serif;overflow-wrap:anywhere}
+.market-history-interpretation{grid-column:1/-1;margin:0;padding:12px;border-left:2px solid rgba(121,229,202,.55);background:rgba(4,17,28,.4);color:#b5cbd0;font-size:11px;line-height:1.6}
+.market-history-chart{padding:10px 8px;border:1px solid rgba(104,178,190,.14);border-radius:14px;background:rgba(4,17,28,.45);min-width:0}
+.market-history-chart-inner{width:100%;overflow:hidden}
+.market-history-chart svg{display:block;width:100%;height:auto;min-height:170px}
+.market-history-source{display:block;margin-top:11px;color:#82a5ad;font-size:10px}
+@media(max-width:700px){.market-history-controls{grid-template-columns:1fr 1fr}.market-history-controls button{grid-column:1/-1;width:100%}.market-history-summary{grid-template-columns:1fr}.market-history-stat b{font-size:19px}.market-history-chart{padding:5px 2px}}
