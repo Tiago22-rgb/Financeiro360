@@ -261,10 +261,37 @@ $("aiRevokeConsent").addEventListener("click",async()=>{
  }catch(err){toast("Não foi possível revogar agora: "+friendlyError(err))}
  finally{button.disabled=false}
 });
+function appendAiFormattedText(container, content){
+ const lines=String(content||"").replace(/\\r/g,"").split("\\n");
+ let list=null;
+ for(const raw of lines){
+  const line=raw.trim();
+  if(!line){list=null;container.appendChild(document.createElement("div")).className="ai-space";continue}
+  const heading=line.match(/^#{1,3}\\s+(.+)$/);
+  const bullet=line.match(/^(?:[-•] )(.+)$/);
+  const numbered=line.match(/^\\d+[.)]\\s+(.+)$/);
+  if(bullet||numbered){
+   if(!list){list=document.createElement("ul");list.className="ai-list";container.appendChild(list)}
+   const li=document.createElement("li");appendAiInline(li,(bullet||numbered)[1]);list.appendChild(li);continue;
+  }
+  list=null;
+  const el=document.createElement(heading?"h4":"p");
+  if(heading)el.className="ai-response-heading";
+  appendAiInline(el,heading?heading[1]:line.replace(/^\\*\\*(.+)\\*\\*$/,"$1"));
+  container.appendChild(el);
+ }
+}
+function appendAiInline(el,text){
+ const parts=String(text).split(/(\\*\\*[^*]+\\*\\*)/g);
+ for(const part of parts){
+  if(part.startsWith("**")&&part.endsWith("**")){const strong=document.createElement("strong");strong.textContent=part.slice(2,-2);el.appendChild(strong)}
+  else el.appendChild(document.createTextNode(part.replace(/\\*/g,"")));
+ }
+}
 function renderAiMessages(){
  const host=$("aiMessages");host.innerHTML="";
  if(!aiMessages.length){host.innerHTML='<div class="ai-welcome"><div class="ai-avatar">✦</div><div><b>Olá! Sou a IA do Financeiro360.</b><p>Posso analisar seus lançamentos deste mês, sua meta e os investimentos cadastrados nesta conta. Apenas resumos minimizados são enviados ao Google Gemini.</p></div></div>';return}
- aiMessages.forEach(item=>{const row=document.createElement("div");row.className="ai-message "+(item.role==="user"?"user":"assistant");const bubble=document.createElement("div");bubble.className="ai-bubble";bubble.textContent=item.content;row.appendChild(bubble);host.appendChild(row)});host.scrollTop=host.scrollHeight;
+ aiMessages.forEach(item=>{const row=document.createElement("div");row.className="ai-message "+(item.role==="user"?"user":"assistant");const bubble=document.createElement("div");bubble.className="ai-bubble";if(item.role==="assistant")appendAiFormattedText(bubble,item.content);else bubble.textContent=item.content;row.appendChild(bubble);host.appendChild(row)});host.scrollTop=host.scrollHeight;
 }
 async function sendAiMessage(textValue){
  const prompt=String(textValue||"").trim();if(!prompt||!household||!currentUser)return;
