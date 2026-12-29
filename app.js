@@ -279,7 +279,15 @@ async function sendAiMessage(textValue){
   const answer=String(data?.answer||"Não consegui formular uma resposta agora.");
   aiMessages.push({role:"assistant",content:answer});renderAiMessages();$("aiStatus").textContent="Análise concluída com resumos minimizados da sua conta.";
  }catch(err){
-  const detail=friendlyError(err);$("aiStatus").textContent="Não foi possível consultar a IA: "+detail;
+  let detail=friendlyError(err);
+  try{
+   const response=err?.context;
+   if(response&&typeof response.clone==="function"){
+    const payload=await response.clone().json();
+    if(payload?.error)detail=String(payload.error);
+   }
+  }catch(_){}
+  $("aiStatus").textContent="Não foi possível consultar a IA: "+detail;
   aiMessages.push({role:"assistant",content:"Não consegui concluir essa consulta. "+detail});renderAiMessages();
  }finally{$("aiSend").disabled=false;$("aiPrompt").focus()}
 }
