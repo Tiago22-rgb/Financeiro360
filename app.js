@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const brl = value => Number(value || 0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const today = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const monthNow = () => today().slice(0,7);
-let currentUser=null, household=null, transactions=[], incomeProfile=null, investmentPositions=[], investmentPreferences=null, authMode="login", toastTimer, aiMessages=[], aiGoalPlan=null;
+let currentUser=null, household=null, transactions=[], incomeProfile=null, investmentPositions=[], investmentPreferences=null, authMode="login", toastTimer, aiMessages=[], aiGoalPlan=null, actionPlans=[];
 
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3200)}
 function message(id,text,error=false){$(id).textContent=text;$(id).style.color=error?"#bd4747":"#167653"}
@@ -75,7 +75,7 @@ db.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;if(
 async function boot(){const {data:{session}}=await db.auth.getSession();if(session?.user){currentUser=session.user;showApp();await loadWorkspace()}else showAuth()}
 async function loadWorkspace(){if(!currentUser)return;$("userEmail").textContent=currentUser.email;$("avatar").textContent=(currentUser.email||"U")[0].toUpperCase();$("todayLabel").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});$("monthTag").textContent=new Date().toLocaleDateString("pt-BR",{month:"long",year:"numeric"});$("filterMonth").value=monthNow();$("txDate").value=today();$("settingGoalDeadline").min=today();
 try{const {data:members,error}=await db.from("household_members").select("household_id,role").eq("user_id",currentUser.id).limit(1);if(error)throw error;if(!members?.length){household=null;$("setupPanel").classList.remove("hidden");$("workspace").classList.add("hidden");$("transactionsPage").classList.add("hidden");$("settingsPage").classList.add("hidden");$("aiPage").classList.add("hidden");return}
-const {data:h,error:he}=await db.from("households").select("*").eq("id",members[0].household_id).single();if(he)throw he;household=h;$("setupPanel").classList.add("hidden");$("workspace").classList.remove("hidden");$("householdNameView").textContent=h.name;$("settingHouseholdName").value=h.name;$("settingGoal").value=h.target_amount??"";$("settingGoalDeadline").value=h.goal_deadline||"";const {data:profile,error:profileError}=await db.from("income_profiles").select("monthly_net_income,payday,saving_percentage").eq("household_id",h.id).eq("user_id",currentUser.id).maybeSingle();if(profileError)throw profileError;incomeProfile=profile||{monthly_net_income:0,payday:null,saving_percentage:20};$("settingNetIncome").value=incomeProfile.monthly_net_income||"";$("settingPayday").value=incomeProfile.payday||"";$("settingSavingPercent").value=incomeProfile.saving_percentage??20;await loadTransactions();await loadInvestments();await loadAiConsent()
+const {data:h,error:he}=await db.from("households").select("*").eq("id",members[0].household_id).single();if(he)throw he;household=h;$("setupPanel").classList.add("hidden");$("workspace").classList.remove("hidden");$("householdNameView").textContent=h.name;$("settingHouseholdName").value=h.name;$("settingGoal").value=h.target_amount??"";$("settingGoalDeadline").value=h.goal_deadline||"";const {data:profile,error:profileError}=await db.from("income_profiles").select("monthly_net_income,payday,saving_percentage").eq("household_id",h.id).eq("user_id",currentUser.id).maybeSingle();if(profileError)throw profileError;incomeProfile=profile||{monthly_net_income:0,payday:null,saving_percentage:20};$("settingNetIncome").value=incomeProfile.monthly_net_income||"";$("settingPayday").value=incomeProfile.payday||"";$("settingSavingPercent").value=incomeProfile.saving_percentage??20;await loadTransactions();await loadInvestments();await loadAiConsent();await loadActionPlans()
 }catch(err){toast(friendlyError(err))}}
 $("householdForm").addEventListener("submit",async e=>{e.preventDefault();const name=$("householdName").value.trim();const submit=$("householdForm").querySelector('button[type="submit"]');if(submit)submit.disabled=true;try{const {error}=await db.rpc("create_household_with_owner",{p_name:name});if(error)throw error;toast("Espaço financeiro criado!");await loadWorkspace()}catch(err){toast(friendlyError(err))}finally{if(submit)submit.disabled=false}});
 async function loadTransactions(){const {data,error}=await db.from("transactions").select("*").eq("household_id",household.id).order("transaction_date",{ascending:false}).order("created_at",{ascending:false});if(error)throw error;transactions=data||[];renderDashboard();renderHistory()}
@@ -353,7 +353,7 @@ $("telegramLinkButton").addEventListener("click",async()=>{
 });
 
 
-const AI_CONSENT_VERSION="2026-12-29-v1";
+const AI_CONSENT_VERSION="2026-12-29-v2";
 let aiConsentActive=false;
 async function loadAiConsent(){
  const panel=$("aiConsentPanel"),chat=$("aiChatPanel"),status=$("aiModeStatus");
@@ -445,10 +445,61 @@ function renderAiGoalPlan(plan){
  note.textContent="A meta pertence ao espaço compartilhado; a capacidade acima considera apenas esta conta. O Financeiro360 ainda não identifica aportes reservados exclusivamente para essa meta, então não calcula um percentual de progresso fictício.";
  host.appendChild(note);host.classList.remove("hidden");
 }
+async function loadActionPlans(){
+ if(!currentUser||!household)return;
+ try{
+  const {data,error}=await db.from("finance_action_plans").select("id,title,plan_text,status,target_date,outcome_note,created_at,updated_at").eq("user_id",currentUser.id).eq("household_id",household.id).order("updated_at",{ascending:false}).limit(20);
+  if(error)throw error;
+  actionPlans=data||[];renderActionPlans();
+ }catch(err){toast("Não foi possível carregar os ações acompanhadas: "+friendlyError(err))}
+}
+function renderActionPlans(){
+ const host=$("actionPlansList");if(!host)return;host.replaceChildren();
+ if(!actionPlans.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="Nenhum plano salvo ainda. Gere um plano com o Copiloto e salve para acompanhar a execução.";host.appendChild(empty);return}
+ for(const plan of actionPlans){
+  const card=document.createElement("article");card.className="action-plan-card";
+  const head=document.createElement("div");head.className="action-plan-head";
+  const title=document.createElement("b");title.textContent=plan.title;
+  const status=document.createElement("span");status.className="action-plan-status "+(plan.status==="completed"?"done":plan.status==="adjusted"?"adjusted":"active");status.textContent=plan.status==="completed"?"Concluído":plan.status==="adjusted"?"Ajustado":"Em andamento";
+  head.append(title,status);
+  const detail=document.createElement("p");detail.className="action-plan-text";detail.textContent=plan.plan_text;
+  const meta=document.createElement("small");meta.className="muted";meta.textContent="Criado em "+new Date(plan.created_at).toLocaleDateString("pt-BR")+(plan.target_date?" · Prazo: "+new Date(plan.target_date+"T12:00:00").toLocaleDateString("pt-BR"):"");
+  card.append(head,detail,meta);
+  if(plan.outcome_note){const outcome=document.createElement("p");outcome.className="action-plan-outcome";outcome.textContent="Último resultado: "+plan.outcome_note;card.appendChild(outcome)}
+  const actions=document.createElement("div");actions.className="action-plan-actions";
+  const outcomeBtn=document.createElement("button");outcomeBtn.type="button";outcomeBtn.className="ghost";outcomeBtn.textContent="Registrar resultado";outcomeBtn.addEventListener("click",()=>recordActionPlanOutcome(plan.id,plan.outcome_note||""));
+  const statusBtn=document.createElement("button");statusBtn.type="button";statusBtn.className="text-button";statusBtn.textContent=plan.status==="completed"?"Reabrir plano":"Marcar como concluído";statusBtn.addEventListener("click",()=>toggleActionPlanStatus(plan));
+  actions.append(outcomeBtn,statusBtn);card.appendChild(actions);host.appendChild(card);
+ }
+}
+async function saveCurrentAiPlan(){
+ const assistant=[...aiMessages].reverse().find(x=>x.role==="assistant"),user=[...aiMessages].reverse().find(x=>x.role==="user");
+ if(!assistant||!user||!currentUser||!household){toast("Gere uma resposta do Copiloto antes de salvar.");return}
+ const title=user.content.replace(/\s+/g," ").trim().slice(0,116)||"Plano do Copiloto Financeiro";
+ const button=$("saveAiPlan");button.disabled=true;
+ try{
+  const {error}=await db.from("finance_action_plans").insert({user_id:currentUser.id,household_id:household.id,title,plan_text:assistant.content,status:"active"});
+  if(error)throw error;await loadActionPlans();toast("Plano salvo. Agora você pode registrar os resultados e acompanhar a execução.");
+ }catch(err){toast("Não foi possível salvar o plano: "+friendlyError(err))}
+ finally{button.disabled=false}
+}
+async function recordActionPlanOutcome(id,previous){
+ const note=prompt("O que aconteceu desde a última atualização? Registre o resultado real, dificuldades ou ajustes:",previous);
+ if(note===null)return;
+ const clean=note.trim();if(!clean){toast("Escreva um resultado antes de salvar.");return}
+ try{const {error}=await db.from("finance_action_plans").update({outcome_note:clean.slice(0,1200),status:"adjusted",updated_at:new Date().toISOString()}).eq("id",id).eq("user_id",currentUser.id);if(error)throw error;await loadActionPlans();toast("Resultado registrado. O Copiloto poderá considerar essa atualização nas próximas análises.");}
+ catch(err){toast("Não foi possível registrar o resultado: "+friendlyError(err))}
+}
+async function toggleActionPlanStatus(plan){
+ const completed=plan.status!=="completed";
+ try{const {error}=await db.from("finance_action_plans").update({status:completed?"completed":"active",completed_at:completed?new Date().toISOString():null,updated_at:new Date().toISOString()}).eq("id",plan.id).eq("user_id",currentUser.id);if(error)throw error;await loadActionPlans();toast(completed?"Plano concluído.":"Plano reaberto.");}
+ catch(err){toast("Não foi possível atualizar o plano: "+friendlyError(err))}
+}
+$("saveAiPlan").addEventListener("click",saveCurrentAiPlan);
 function renderAiMessages(){
  const host=$("aiMessages");host.innerHTML="";
- if(!aiMessages.length){host.innerHTML='<div class="ai-welcome"><div class="ai-avatar">✦</div><div><b>Olá! Sou a IA do Financeiro360.</b><p>Posso analisar seus lançamentos deste mês, sua meta e os investimentos cadastrados nesta conta. Apenas resumos minimizados são enviados ao Google Gemini.</p></div></div>';return}
- aiMessages.forEach(item=>{const row=document.createElement("div");row.className="ai-message "+(item.role==="user"?"user":"assistant");const bubble=document.createElement("div");bubble.className="ai-bubble";if(item.role==="assistant")appendAiFormattedText(bubble,item.content);else bubble.textContent=item.content;row.appendChild(bubble);host.appendChild(row)});host.scrollTop=host.scrollHeight;
+ if(!aiMessages.length){host.innerHTML='<div class="ai-welcome"><div class="ai-avatar">✦</div><div><b>Olá! Sou a IA do Financeiro360.</b><p>Posso analisar seus lançamentos, simular investimentos e acompanhar planos que você decidir salvar. Somente resumos autorizados e atualizações dos planos são enviados ao Google Gemini.</p></div></div>';$("saveAiPlan").hidden=true;return}
+ aiMessages.forEach(item=>{const row=document.createElement("div");row.className="ai-message "+(item.role==="user"?"user":"assistant");const bubble=document.createElement("div");bubble.className="ai-bubble";if(item.role==="assistant")appendAiFormattedText(bubble,item.content);else bubble.textContent=item.content;row.appendChild(bubble);host.appendChild(row)});$("saveAiPlan").hidden=!aiMessages.some(x=>x.role==="assistant");host.scrollTop=host.scrollHeight;
 }
 async function sendAiMessage(textValue){
  const prompt=String(textValue||"").trim();if(!prompt||!household||!currentUser)return;
@@ -458,7 +509,7 @@ async function sendAiMessage(textValue){
  aiMessages.push({role:"user",content:prompt});renderAiMessages();$("aiPrompt").value="";$("aiSend").disabled=true;$("aiStatus").textContent="Preparando um resumo seguro dos seus dados…";
  try{
   const history=aiMessages.slice(-9,-1);
-  const {data,error}=await db.functions.invoke("financeiro360-ai",{body:{message:prompt,history}});
+  const shouldAttachPlans=/plano|ação|acompanh|resultado|recomend|estrat[eé]gia/i.test(prompt);const plan_context=shouldAttachPlans?actionPlans.slice(0,8).map(p=>({title:p.title,status:p.status,target_date:p.target_date,outcome_note:p.outcome_note,plan_text:p.plan_text.slice(0,1800)})):[];const {data,error}=await db.functions.invoke("financeiro360-ai",{body:{message:prompt,history,plan_context}});
   if(error)throw error;
   const answer=String(data?.answer||"Não consegui formular uma resposta agora.");aiGoalPlan=data?.goal_plan||null;renderAiGoalPlan(aiGoalPlan);
   aiMessages.push({role:"assistant",content:answer});renderAiMessages();$("aiStatus").textContent="Análise concluída com resumos minimizados da sua conta.";
