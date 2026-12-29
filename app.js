@@ -262,14 +262,14 @@ $("aiRevokeConsent").addEventListener("click",async()=>{
  finally{button.disabled=false}
 });
 function appendAiFormattedText(container, content){
- const lines=String(content||"").replace(/\\r/g,"").split("\\n");
+ const lines=String(content||"").replace(/\r/g,"").split("\n");
  let list=null;
  for(const raw of lines){
   const line=raw.trim();
   if(!line){list=null;container.appendChild(document.createElement("div")).className="ai-space";continue}
-  const heading=line.match(/^#{1,3}\\s+(.+)$/);
+  const heading=line.match(/^#{1,3}\s+(.+)$/);
   const bullet=line.match(/^(?:[-•] )(.+)$/);
-  const numbered=line.match(/^\\d+[.)]\\s+(.+)$/);
+  const numbered=line.match(/^\d+[.)]\s+(.+)$/);
   if(bullet||numbered){
    if(!list){list=document.createElement("ul");list.className="ai-list";container.appendChild(list)}
    const li=document.createElement("li");appendAiInline(li,(bullet||numbered)[1]);list.appendChild(li);continue;
@@ -277,15 +277,15 @@ function appendAiFormattedText(container, content){
   list=null;
   const el=document.createElement(heading?"h4":"p");
   if(heading)el.className="ai-response-heading";
-  appendAiInline(el,heading?heading[1]:line.replace(/^\\*\\*(.+)\\*\\*$/,"$1"));
+  appendAiInline(el,heading?heading[1]:line.replace(/^\*\*(.+)\*\*$/,"$1"));
   container.appendChild(el);
  }
 }
 function appendAiInline(el,text){
- const parts=String(text).split(/(\\*\\*[^*]+\\*\\*)/g);
+ const parts=String(text).split(/(\*\*[^*]+\*\*)/g);
  for(const part of parts){
   if(part.startsWith("**")&&part.endsWith("**")){const strong=document.createElement("strong");strong.textContent=part.slice(2,-2);el.appendChild(strong)}
-  else el.appendChild(document.createTextNode(part.replace(/\\*/g,"")));
+  else el.appendChild(document.createTextNode(part.replace(/\*/g,"")));
  }
 }
 function renderAiMessages(){
