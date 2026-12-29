@@ -451,7 +451,7 @@ async function loadActionPlans(){
   const {data,error}=await db.from("finance_action_plans").select("id,title,plan_text,status,target_date,outcome_note,created_at,updated_at").eq("user_id",currentUser.id).eq("household_id",household.id).order("updated_at",{ascending:false}).limit(20);
   if(error)throw error;
   actionPlans=data||[];renderActionPlans();
- }catch(err){toast("Não foi possível carregar os ações acompanhadas: "+friendlyError(err))}
+ }catch(err){toast("Não foi possível carregar os planos acompanhados: "+friendlyError(err))}
 }
 function renderActionPlans(){
  const host=$("actionPlansList");if(!host)return;host.replaceChildren();
@@ -501,17 +501,32 @@ function renderAiMessages(){
  if(!aiMessages.length){host.innerHTML='<div class="ai-welcome"><div class="ai-avatar">✦</div><div><b>Olá! Sou a IA do Financeiro360.</b><p>Posso analisar seus lançamentos, simular investimentos e acompanhar planos que você decidir salvar. Somente resumos autorizados e atualizações dos planos são enviados ao Google Gemini.</p></div></div>';$("saveAiPlan").hidden=true;return}
  aiMessages.forEach(item=>{const row=document.createElement("div");row.className="ai-message "+(item.role==="user"?"user":"assistant");const bubble=document.createElement("div");bubble.className="ai-bubble";if(item.role==="assistant")appendAiFormattedText(bubble,item.content);else bubble.textContent=item.content;row.appendChild(bubble);host.appendChild(row)});$("saveAiPlan").hidden=!aiMessages.some(x=>x.role==="assistant");host.scrollTop=host.scrollHeight;
 }
+function formatInvestmentProjection(p){
+ if(!p)return "";
+ return [
+  "SIMULAÇÃO MATEMÁTICA DO FINANCEIRO360",
+  "Aporte mensal: "+brl(p.aporte_mensal),
+  "Prazo: "+p.meses_de_aporte+" aportes até "+p.prazo,
+  "CDI de referência: "+Number(p.cdi_anual_referencia).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+"% a.a. ("+p.referencia_cdi+")",
+  "Taxa considerada: "+Number(p.percentual_do_cdi).toLocaleString("pt-BR")+"% do CDI",
+  "Total aportado: "+brl(p.total_aportado),
+  "Rendimento bruto estimado: "+brl(p.rendimento_bruto_estimado),
+  "Patrimônio bruto estimado: "+brl(p.patrimonio_bruto_estimado),
+  "Hipótese: "+p.metodologia,
+  "Atenção: "+p.ressalvas
+ ].join("\\n");
+}
 async function sendAiMessage(textValue){
  const prompt=String(textValue||"").trim();if(!prompt||!household||!currentUser)return;
  if(!aiConsentActive){toast("Ative a autorização de privacidade antes de conversar com a IA.");return}
  if(prompt.length>1600){toast("A pergunta deve ter até 1.600 caracteres.");return}
  if($("aiSend").disabled)return;
- aiMessages.push({role:"user",content:prompt});renderAiMessages();$("aiPrompt").value="";$("aiSend").disabled=true;$("aiStatus").textContent="Preparando um resumo seguro dos seus dados…";
+ aiMessages.push({role:"user",content:prompt});$("saveAiPlan").hidden=true;renderAiMessages();$("aiPrompt").value="";$("aiSend").disabled=true;$("aiStatus").textContent="Preparando um resumo seguro dos seus dados…";
  try{
   const history=aiMessages.slice(-9,-1);
   const shouldAttachPlans=/plano|ação|acompanh|resultado|recomend|estrat[eé]gia/i.test(prompt);const plan_context=shouldAttachPlans?actionPlans.slice(0,8).map(p=>({title:p.title,status:p.status,target_date:p.target_date,outcome_note:p.outcome_note,plan_text:p.plan_text.slice(0,1800)})):[];const {data,error}=await db.functions.invoke("financeiro360-ai",{body:{message:prompt,history,plan_context}});
   if(error)throw error;
-  const answer=String(data?.answer||"Não consegui formular uma resposta agora.");aiGoalPlan=data?.goal_plan||null;renderAiGoalPlan(aiGoalPlan);
+  let answer=String(data?.answer||"Não consegui formular uma resposta agora.");if(data?.investment_projection)answer+="\\n\\n"+formatInvestmentProjection(data.investment_projection);aiGoalPlan=data?.goal_plan||null;renderAiGoalPlan(aiGoalPlan);
   aiMessages.push({role:"assistant",content:answer});renderAiMessages();$("aiStatus").textContent="Análise concluída com resumos minimizados da sua conta.";
  }catch(err){
   let detail=friendlyError(err);
