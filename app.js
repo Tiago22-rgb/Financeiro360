@@ -44,6 +44,22 @@ $("createMercadoPagoPlans")?.addEventListener("click",async()=>{
   status.textContent="Não foi possível concluir: "+detail;button.textContent="Tentar novamente";button.disabled=false;
  }
 });
+$("reconcileMercadoPagoSubscription")?.addEventListener("click",async()=>{
+ const button=$("reconcileMercadoPagoSubscription"),status=$("mercadoPagoReconcileStatus");
+ button.disabled=true;button.textContent="Consultando Mercado Pago…";status.textContent="Verificando a assinatura já existente. Nenhuma cobrança será criada.";
+ try{
+  const {data,error}=await db.functions.invoke("billing-reconcile",{body:{}});
+  if(error)throw error;
+  if(!data?.success)throw new Error(data?.error||"Não foi possível consultar a assinatura.");
+  const labels={authorized:"autorizada",pending:"pendente",paused:"pausada",cancelled:"cancelada"};
+  status.textContent="Mercado Pago: "+(labels[data.subscription_status]||data.subscription_status)+". Financeiro360: "+data.financeiro360_status+". "+(data.updated?"Status sincronizado com sucesso.":"Ainda não há autorização confirmada; nenhum acesso pago foi liberado.");
+  button.textContent=data.updated?"Assinatura verificada":"Consultar novamente";
+ }catch(err){
+  let detail=err?.message||"Falha ao consultar assinatura.";
+  try{const payload=await err?.context?.clone?.().json();if(payload?.error)detail=payload.error}catch(_){}
+  status.textContent="Não foi possível sincronizar: "+detail;button.textContent="Tentar novamente";
+ }finally{button.disabled=false}
+});
 async function loadPricingCards(){
  const hosts=[$("pricingCards"),$("accountPricingCards")].filter(Boolean);if(!hosts.length)return;
  const {data,error}=await db.from("plan_catalog").select("plan_code,display_name,monthly_price,annual_price,features").eq("is_public",true).order("monthly_price");
