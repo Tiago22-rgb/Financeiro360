@@ -379,3 +379,24 @@ button:active{transform:translateY(1px)}.primary{letter-spacing:.01em}
 .scenario-footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;color:#9dc7c5;font-size:10px}.scenario-footer span:last-child{color:#718e99}.scenario-disclaimer{margin:13px 0 0;padding-top:12px;border-top:1px solid rgba(114,174,188,.12);color:#718e99;font-size:10px;line-height:1.55}
 @media(max-width:760px){.scenario-results{grid-template-columns:1fr}.scenario-card{padding:14px}.scenario-value{font-size:25px}.scenario-controls{grid-template-columns:1fr 1fr}.scenario-controls label:first-child{grid-column:1/-1}.scenario-head{flex-direction:column}.scenario-live{align-self:flex-start}}
 @media(max-width:420px){.scenario-simulator{padding:15px}.scenario-controls{grid-template-columns:1fr}.scenario-controls label:first-child{grid-column:auto}.scenario-footer{flex-direction:column;gap:5px}}
+
+/* FINANCEIRO360 — COMPARADOR DE RENDA FIXA COM DADOS PÚBLICOS */
+.market-comparison-panel{border-color:rgba(73,211,190,.22);background:radial-gradient(ellipse at 100% 0%,rgba(56,137,204,.10),transparent 38%),linear-gradient(145deg,rgba(13,32,46,.96),rgba(9,24,37,.98))}
+.market-comparison-controls{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(120px,.6fr) auto;align-items:end;gap:12px;margin:18px 0}
+.market-comparison-controls label{display:grid;gap:7px;color:#9bb6bd;font-size:11px}
+.market-comparison-controls input,.market-comparison-controls select{width:100%;min-width:0;padding:12px;border:1px solid rgba(110,188,199,.2);border-radius:11px;background:rgba(3,16,27,.68);color:#effcf9}
+.market-comparison-controls button{min-height:43px;white-space:nowrap}
+.market-comparison-current{display:grid;gap:5px;padding:14px;border:1px solid rgba(90,190,186,.17);border-radius:12px;background:rgba(4,17,28,.48);margin-bottom:12px}
+.market-comparison-current b{color:#e7f7f5;font-size:13px}.market-comparison-current span{color:#91aab3;font-size:11px}
+.market-comparison-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.market-comparison-card{padding:17px;border:1px solid rgba(104,178,190,.18);border-radius:14px;background:rgba(4,17,28,.56);min-width:0}
+.market-comparison-card h3{margin:0 0 12px;color:#e8f8f6;font-size:15px}
+.market-comparison-rate{display:block;margin:0 0 10px;color:#79e5ca;font:600 22px 'Space Grotesk',sans-serif}
+.market-comparison-card small{color:#8ca8b1;font-size:10px}
+.market-comparison-card p{margin:11px 0 0;color:#b5cbd0;font-size:11px;line-height:1.55}
+.market-comparison-tag{display:inline-block;margin-top:14px;padding:5px 8px;border-radius:7px;background:rgba(73,198,182,.10);color:#9be5d9;font-size:9px}
+.market-comparison-source{display:block;margin-top:13px;color:#82a5ad;font-size:10px}
+.market-comparison-caution{padding:11px 13px;border-left:2px solid rgba(237,184,102,.6);background:rgba(120,81,35,.10);color:#c8b89f;font-size:10px;line-height:1.55}
+.market-comparison-note{line-height:1.6}
+@media(max-width:700px){.market-comparison-controls{grid-template-columns:1fr 1fr}.market-comparison-controls label:first-child{grid-column:1/-1}.market-comparison-controls button{grid-column:1/-1}.market-comparison-cards{grid-template-columns:1fr}}
+@media(max-width:420px){.market-comparison-controls{grid-template-columns:1fr}.market-comparison-controls label:first-child{grid-column:auto}}
