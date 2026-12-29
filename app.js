@@ -75,7 +75,7 @@ db.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;if(
 async function boot(){const {data:{session}}=await db.auth.getSession();if(session?.user){currentUser=session.user;showApp();await loadWorkspace()}else showAuth()}
 async function loadWorkspace(){if(!currentUser)return;$("userEmail").textContent=currentUser.email;$("avatar").textContent=(currentUser.email||"U")[0].toUpperCase();$("todayLabel").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});$("monthTag").textContent=new Date().toLocaleDateString("pt-BR",{month:"long",year:"numeric"});$("filterMonth").value=monthNow();$("txDate").value=today();$("settingGoalDeadline").min=today();
 try{const {data:members,error}=await db.from("household_members").select("household_id,role").eq("user_id",currentUser.id).limit(1);if(error)throw error;if(!members?.length){household=null;$("setupPanel").classList.remove("hidden");$("workspace").classList.add("hidden");$("transactionsPage").classList.add("hidden");$("settingsPage").classList.add("hidden");$("aiPage").classList.add("hidden");return}
-const {data:h,error:he}=await db.from("households").select("*").eq("id",members[0].household_id).single();if(he)throw he;household=h;$("setupPanel").classList.add("hidden");$("workspace").classList.remove("hidden");$("householdNameView").textContent=h.name;$("settingHouseholdName").value=h.name;$("settingGoal").value=h.target_amount??"";$("settingGoalDeadline").value=h.goal_deadline||"";const {data:profile,error:profileError}=await db.from("income_profiles").select("monthly_net_income,payday,saving_percentage").eq("household_id",h.id).eq("user_id",currentUser.id).maybeSingle();if(profileError)throw profileError;incomeProfile=profile||{monthly_net_income:0,payday:null,saving_percentage:20};$("settingNetIncome").value=incomeProfile.monthly_net_income||"";$("settingPayday").value=incomeProfile.payday||"";$("settingSavingPercent").value=incomeProfile.saving_percentage??20;await loadTransactions();await loadInvestments();await loadAiConsent();await loadActionPlans()
+const {data:h,error:he}=await db.from("households").select("*").eq("id",members[0].household_id).single();if(he)throw he;household=h;$("setupPanel").classList.add("hidden");$("workspace").classList.remove("hidden");$("householdNameView").textContent=h.name;$("settingHouseholdName").value=h.name;$("settingGoal").value=h.target_amount??"";$("settingGoalDeadline").value=h.goal_deadline||"";const {data:profile,error:profileError}=await db.from("income_profiles").select("monthly_net_income,payday,saving_percentage").eq("household_id",h.id).eq("user_id",currentUser.id).maybeSingle();if(profileError)throw profileError;incomeProfile=profile||{monthly_net_income:0,payday:null,saving_percentage:20};$("settingNetIncome").value=incomeProfile.monthly_net_income||"";$("settingPayday").value=incomeProfile.payday||"";$("settingSavingPercent").value=incomeProfile.saving_percentage??20;await loadTransactions();await loadInvestments();await loadAiConsent();await loadActionPlans();renderScenarioSimulator()
 }catch(err){toast(friendlyError(err))}}
 $("householdForm").addEventListener("submit",async e=>{e.preventDefault();const name=$("householdName").value.trim();const submit=$("householdForm").querySelector('button[type="submit"]');if(submit)submit.disabled=true;try{const {error}=await db.rpc("create_household_with_owner",{p_name:name});if(error)throw error;toast("Espaço financeiro criado!");await loadWorkspace()}catch(err){toast(friendlyError(err))}finally{if(submit)submit.disabled=false}});
 async function loadTransactions(){const {data,error}=await db.from("transactions").select("*").eq("household_id",household.id).order("transaction_date",{ascending:false}).order("created_at",{ascending:false});if(error)throw error;transactions=data||[];renderDashboard();renderHistory()}
@@ -516,6 +516,35 @@ function formatInvestmentProjection(p){
   "Atenção: "+p.ressalvas
  ].join("\n");
 }
+function calculateScenario(monthly,months,cdiPercent,multiplier){
+ const annualRate=Math.pow(1+cdiPercent/100,multiplier)-1;
+ const monthlyRate=Math.pow(1+annualRate,1/12)-1;
+ let balance=0;
+ for(let month=0;month<months;month++)balance=(balance+monthly)*(1+monthlyRate);
+ return {balance,contributed:monthly*months,yield:balance-monthly*months,annualRate:annualRate*100};
+}
+function renderScenarioSimulator(){
+ const monthlyEl=$("scenarioMonthly"),monthsEl=$("scenarioMonths"),cdiEl=$("scenarioCdi"),host=$("scenarioResults");
+ if(!monthlyEl||!monthsEl||!cdiEl||!host)return;
+ if(!monthlyEl.value&&incomeProfile?.monthly_net_income){
+  const suggested=Number(incomeProfile.monthly_net_income)*Number(incomeProfile.saving_percentage??20)/100;
+  if(suggested>0)monthlyEl.value=suggested.toFixed(2);
+ }
+ const monthly=Math.max(0,Math.min(10000000,Number(monthlyEl.value)||0));
+ const months=Math.max(1,Math.min(600,Math.floor(Number(monthsEl.value)||1)));
+ const cdi=Math.max(0,Math.min(100,Number(cdiEl.value)||0));
+ const scenarios=[
+  {name:"Conservador",multiplier:.90,tag:"Proteção de expectativa",className:"scenario-conservative"},
+  {name:"Base",multiplier:1,tag:"Referência de mercado",className:"scenario-base"},
+  {name:"Otimista",multiplier:1.15,tag:"Maior rendimento hipotético",className:"scenario-optimistic"}
+ ].map(s=>({...s,...calculateScenario(monthly,months,cdi,s.multiplier)}));
+ const max=Math.max(1,...scenarios.map(s=>s.balance));
+ host.innerHTML=scenarios.map(s=>'<article class="scenario-card '+s.className+'"><div class="scenario-card-top"><div><small>'+s.name+'</small><span>'+s.tag+'</span></div><b>'+Math.round(s.multiplier*100)+'% CDI</b></div><strong class="scenario-value">'+brl(s.balance)+'</strong><div class="scenario-bar"><i style="width:'+Math.max(0,Math.min(100,s.balance/max*100))+'%"></i></div><div class="scenario-breakdown"><div><small>Total aportado</small><b>'+brl(s.contributed)+'</b></div><div><small>Rendimento bruto</small><b>'+brl(s.yield)+'</b></div><div><small>Taxa anual equivalente</small><b>'+s.annualRate.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+'%</b></div></div></article>').join("");
+ $("scenarioContribution").textContent="Total aportado: "+brl(monthly*months)+" em "+months+" meses";
+}
+["scenarioMonthly","scenarioMonths","scenarioCdi"].forEach(id=>{
+ const field=$(id);if(field){field.addEventListener("input",renderScenarioSimulator);field.addEventListener("change",renderScenarioSimulator)}
+});
 async function sendAiMessage(textValue){
  const prompt=String(textValue||"").trim();if(!prompt||!household||!currentUser)return;
  if(!aiConsentActive){toast("Ative a autorização de privacidade antes de conversar com a IA.");return}
