@@ -11,6 +11,38 @@ function toast(message){const el=$("toast");el.textContent=message;el.classList.
 function message(id,text,error=false){$(id).textContent=text;$(id).style.color=error?"#bd4747":"#167653"}
 function showAuth(){ $("authView").classList.remove("hidden");$("appView").classList.add("hidden"); }
 function showApp(){ $("authView").classList.add("hidden");$("appView").classList.remove("hidden"); }
+let billingCycle="monthly";
+function showBetaPending(){$("authView").classList.add("hidden");$("appView").classList.add("hidden");$("betaPendingView").classList.remove("hidden")}
+async function routeAuthenticatedUser(user){
+ if(!user)return showAuth();
+ $("betaPendingView").classList.add("hidden");
+ const {data:access,error}=await db.from("account_access").select("beta_status").eq("user_id",user.id).maybeSingle();
+ if(error){showAuth();message("authMessage","Não foi possível validar seu acesso. Tente novamente.",true);return}
+ if(!access||access.beta_status!=="approved"){
+  await db.from("beta_access_requests").upsert({user_id:user.id,email:user.email||"",motivation:"Solicitação automática de acesso ao beta."},{onConflict:"user_id",ignoreDuplicates:true});
+  showBetaPending();return;
+ }
+ showApp();await loadWorkspace();
+}
+async function loadPricingCards(){
+ const host=$("pricingCards");if(!host)return;
+ const {data,error}=await db.from("plan_catalog").select("plan_code,display_name,monthly_price,annual_price,features").eq("is_public",true).order("monthly_price");
+ if(error||!data?.length)return;
+ host.replaceChildren();
+ for(const plan of data){
+  const card=document.createElement("article");card.className="pricing-card"+(plan.plan_code==="plus"?" featured":"");
+  const tag=document.createElement("span");tag.className="eyebrow";tag.textContent=plan.plan_code==="plus"?"MAIS COMPLETO":plan.plan_code==="family"?"CASAIS E FAMÍLIAS":"PARA COMEÇAR";
+  const title=document.createElement("h3");title.textContent=plan.display_name;
+  const price=document.createElement("strong");const amount=Number(billingCycle==="annual"?plan.annual_price:plan.monthly_price);price.textContent=amount===0?"Grátis":brl(amount)+(billingCycle==="annual"?" /ano":" /mês");
+  const desc=document.createElement("p");desc.textContent=(Array.isArray(plan.features)?plan.features:[]).slice(0,3).join(" · ");
+  const note=document.createElement("small");note.textContent=plan.plan_code==="free"?"Acesso gratuito":"Disponível após o beta; contratação ainda não habilitada.";
+  card.append(tag,title,price,desc,note);host.appendChild(card);
+ }
+}
+document.querySelectorAll("[data-billing]").forEach(button=>button.addEventListener("click",()=>{billingCycle=button.dataset.billing;document.querySelectorAll("[data-billing]").forEach(b=>b.classList.toggle("active",b===button));loadPricingCards()}));
+$("betaRefresh").addEventListener("click",()=>routeAuthenticatedUser(currentUser));
+$("betaSignOut").addEventListener("click",async()=>{await db.auth.signOut();currentUser=null;showAuth()});
+
 function setAuthMode(mode){authMode=mode;$("authTitle").textContent=mode==="login"?"Entre na sua conta":"Crie sua conta";$("authSubtitle").textContent=mode==="login"?"Acesse seu espaço financeiro compartilhado.":"Cadastre-se para começar a organizar suas finanças.";$("authSubmit").textContent=mode==="login"?"Entrar":"Criar conta";$("authToggle").textContent=mode==="login"?"Ainda não tem conta? Criar cadastro":"Já tem conta? Entrar";$("authPassword").autocomplete=mode==="login"?"current-password":"new-password";message("authMessage","");if($("passkeySignIn"))$("passkeySignIn").hidden=mode!=="login"}
 $("authToggle").addEventListener("click",()=>setAuthMode(authMode==="login"?"signup":"login"));
 function passkeySupported(){return window.isSecureContext&&!!window.PublicKeyCredential&&typeof db.auth.signInWithPasskey==="function"}
@@ -71,8 +103,8 @@ $("refreshPasskeys").addEventListener("click",loadPasskeys);
 $("authForm").addEventListener("submit",async e=>{e.preventDefault();const email=$("authEmail").value.trim(),password=$("authPassword").value;$("authSubmit").disabled=true;message("authMessage","Aguarde…");try{if(authMode==="login"){const {error}=await db.auth.signInWithPassword({email,password});if(error)throw error}else{const {data,error}=await db.auth.signUp({email,password});if(error)throw error;if(!data.session){message("authMessage","Cadastro criado. Confirme seu e-mail e depois entre na conta.");return}toast("Conta criada com sucesso.")}}catch(err){message("authMessage",friendlyError(err),true)}finally{$("authSubmit").disabled=false}});
 function friendlyError(err){const m=err?.message||"Ocorreu um erro inesperado.";if(m.includes("Invalid login"))return"E-mail ou senha incorretos.";if(m.includes("already registered"))return"Este e-mail já possui cadastro.";if(m.includes("Email not confirmed"))return"Confirme seu e-mail antes de entrar.";return m}
 $("signOut").addEventListener("click",async()=>{await db.auth.signOut();household=null;transactions=[];showAuth()});
-db.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;if(currentUser){showApp();loadWorkspace()}else{showAuth()}});
-async function boot(){const {data:{session}}=await db.auth.getSession();if(session?.user){currentUser=session.user;showApp();await loadWorkspace()}else showAuth()}
+db.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;if(currentUser){routeAuthenticatedUser(currentUser)}else{$("betaPendingView").classList.add("hidden");showAuth()}});
+async function boot(){loadPricingCards();const {data:{session}}=await db.auth.getSession();if(session?.user){currentUser=session.user;await routeAuthenticatedUser(currentUser)}else showAuth()}
 async function loadWorkspace(){if(!currentUser)return;$("userEmail").textContent=currentUser.email;$("avatar").textContent=(currentUser.email||"U")[0].toUpperCase();$("todayLabel").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});$("monthTag").textContent=new Date().toLocaleDateString("pt-BR",{month:"long",year:"numeric"});$("filterMonth").value=monthNow();$("txDate").value=today();$("settingGoalDeadline").min=today();
 try{const {data:members,error}=await db.from("household_members").select("household_id,role").eq("user_id",currentUser.id).limit(1);if(error)throw error;if(!members?.length){household=null;$("setupPanel").classList.remove("hidden");$("workspace").classList.add("hidden");$("transactionsPage").classList.add("hidden");$("settingsPage").classList.add("hidden");$("aiPage").classList.add("hidden");return}
 const {data:h,error:he}=await db.from("households").select("*").eq("id",members[0].household_id).single();if(he)throw he;household=h;$("setupPanel").classList.add("hidden");$("workspace").classList.remove("hidden");$("householdNameView").textContent=h.name;$("settingHouseholdName").value=h.name;$("settingGoal").value=h.target_amount??"";$("settingGoalDeadline").value=h.goal_deadline||"";const {data:profile,error:profileError}=await db.from("income_profiles").select("monthly_net_income,payday,saving_percentage").eq("household_id",h.id).eq("user_id",currentUser.id).maybeSingle();if(profileError)throw profileError;incomeProfile=profile||{monthly_net_income:0,payday:null,saving_percentage:20};$("settingNetIncome").value=incomeProfile.monthly_net_income||"";$("settingPayday").value=incomeProfile.payday||"";$("settingSavingPercent").value=incomeProfile.saving_percentage??20;await loadTransactions();await loadInvestments();await loadAiConsent();await loadActionPlans();renderScenarioSimulator()
