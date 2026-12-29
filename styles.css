@@ -312,3 +312,23 @@ button:active{transform:translateY(1px)}.primary{letter-spacing:.01em}
 .radar-more{margin-top:13px;color:#8caab2;font-size:11px}.radar-more summary{cursor:pointer;display:inline-block;color:#75dcca;transition:color .2s}.radar-more summary:hover{color:#b1ffed}.radar-more ul{padding-left:19px;line-height:1.8;color:#b4cbd0}.radar-more p{line-height:1.6;max-width:850px}
 @media(max-width:900px){.radar-layout{grid-template-columns:1fr}.radar-score{min-height:175px}.radar-score-line strong{font-size:50px}}
 @media(max-width:520px){.radar360-panel>.panel-head{flex-wrap:wrap}.radar-metrics{grid-template-columns:1fr}.radar-metrics article{padding:12px}.radar-pillars>div{grid-template-columns:105px minmax(60px,1fr) 35px;gap:7px}.radar-action{padding:13px}.radar-action p{font-size:12px}}
+
+
+/* FINANCEIRO360 — BEHAVIOR INTELLIGENCE */
+.behavior360-panel{position:relative;overflow:hidden}
+.behavior-head,.behavior-section-title{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.behavior-head{margin-bottom:22px}
+.behavior-head h3{margin:7px 0 0;font-size:1.15rem;letter-spacing:-.025em}
+.behavior-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.behavior-grid>section{min-width:0;padding:18px;border:1px solid var(--line,rgba(148,163,184,.16));border-radius:18px;background:rgba(255,255,255,.025)}
+.behavior-section-title{flex-direction:column;gap:5px;margin-bottom:14px}
+.behavior-section-title b{font-size:.92rem}
+.behavior-section-title small,.behavior-alert small,.behavior-recurring small{display:block;color:var(--muted,#94a3b8);font-size:.76rem;margin-top:4px}
+.behavior-alert,.behavior-recurring{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-top:1px solid var(--line,rgba(148,163,184,.12))}
+.behavior-alert:first-of-type,.behavior-recurring:first-of-type{border-top:0}
+.behavior-alert>div,.behavior-recurring>div{min-width:0}
+.behavior-alert b,.behavior-recurring b{display:block;overflow-wrap:anywhere;font-size:.88rem}
+.behavior-alert strong{color:#f0a35b;white-space:nowrap;font-size:.9rem}
+.behavior-recurring strong{color:var(--text,#e5edf5);white-space:nowrap;font-size:.9rem}
+.behavior-foot{margin:16px 0 0;line-height:1.55}
+@media(max-width:760px){.behavior-grid{grid-template-columns:1fr}.behavior-head{flex-direction:column}.behavior-head .month-tag{align-self:flex-start}}
