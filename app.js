@@ -1,6 +1,6 @@
 const SUPABASE_URL = "https://dgwrdcpypbatdwkvjpgp.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_otMJI5jpwtlTTL3dNAb2zA_S5tgAl8e";
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {auth:{experimental:{passkey:true}}});
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const brl = value => Number(value || 0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const today = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
@@ -21,6 +21,52 @@ passkeySignIn.addEventListener("click",async()=>{if(!passkeySupported()){message
 async function enrollPasskey(buttonId,statusId){const button=$(buttonId);button.disabled=true;message(statusId,"Preparando cadastro seguro…");try{if(typeof db.auth.registerPasskey!=="function")throw new Error("Este navegador ainda não oferece suporte a chaves de acesso.");const {data,error}=await db.auth.registerPasskey();if(error)throw error;message(statusId,"Acesso por biometria ativado"+(data?.friendly_name?" em "+data.friendly_name:"")+". Nas próximas visitas, use o botão de entrada rápida.");button.textContent="Chave de acesso ativada"}catch(err){message(statusId,passkeyError(err),true)}finally{button.disabled=false}}
 $("registerPasskey").addEventListener("click",()=>enrollPasskey("registerPasskey","passkeySettingsMessage"));
 $("registerPasskeySetup").addEventListener("click",()=>enrollPasskey("registerPasskeySetup","passkeySetupMessage"));
+
+async function loadPasskeys(){
+ const host=$("passkeyList");if(!host)return;
+ host.replaceChildren();const loading=document.createElement("p");loading.className="muted small";loading.textContent="Buscando dispositivos cadastrados…";host.appendChild(loading);
+ try{
+  if(!db.auth.passkey||typeof db.auth.passkey.list!=="function")throw new Error("Gerenciamento de chaves indisponível neste cliente.");
+  const {data,error}=await db.auth.passkey.list();if(error)throw error;
+  const items=Array.isArray(data)?data:(Array.isArray(data?.passkeys)?data.passkeys:[]);
+  host.replaceChildren();
+  if(!items.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="Nenhuma chave de acesso cadastrada nesta conta.";host.appendChild(empty);return}
+  for(const item of items){
+   const card=document.createElement("article");card.className="passkey-device";
+   const icon=document.createElement("div");icon.className="passkey-device-icon";icon.textContent="⌑";
+   const info=document.createElement("div");info.className="passkey-device-info";
+   const name=document.createElement("b");name.textContent=item.friendly_name||"Chave de acesso";
+   const meta=document.createElement("small");
+   const created=item.created_at?new Date(item.created_at).toLocaleDateString("pt-BR"):"Data não informada";
+   const used=item.last_used_at?new Date(item.last_used_at).toLocaleDateString("pt-BR"):"Ainda não utilizada";
+   meta.textContent="Cadastrada em "+created+" · Último uso: "+used;info.append(name,meta);
+   const actions=document.createElement("div");actions.className="passkey-device-actions";
+   const rename=document.createElement("button");rename.type="button";rename.className="ghost";rename.textContent="Renomear";rename.dataset.passkeyRename=item.id;
+   const remove=document.createElement("button");remove.type="button";remove.className="danger-ghost";remove.textContent="Excluir";remove.dataset.passkeyDelete=item.id;
+   actions.append(rename,remove);card.append(icon,info,actions);host.appendChild(card);
+  }
+ }catch(err){host.replaceChildren();const error=document.createElement("p");error.className="notice error";error.textContent="Não foi possível carregar as chaves: "+passkeyError(err);host.appendChild(error)}
+}
+$("passkeyList").addEventListener("click",async e=>{
+ const rename=e.target.closest("[data-passkey-rename]"),remove=e.target.closest("[data-passkey-delete]");
+ if(rename){
+  const current=rename.closest(".passkey-device")?.querySelector(".passkey-device-info b")?.textContent||"";
+  const friendlyName=prompt("Nome para identificar este aparelho:",current);if(friendlyName===null)return;
+  const clean=friendlyName.trim();if(!clean){toast("Informe um nome para o aparelho.");return}if(clean.length>120){toast("O nome deve ter até 120 caracteres.");return}
+  rename.disabled=true;
+  try{const {error}=await db.auth.passkey.update({passkeyId:rename.dataset.passkeyRename,friendlyName:clean});if(error)throw error;toast("Dispositivo renomeado.");await loadPasskeys()}
+  catch(err){toast(passkeyError(err));rename.disabled=false}
+ }
+ if(remove){
+  const card=remove.closest(".passkey-device"),name=card?.querySelector(".passkey-device-info b")?.textContent||"este dispositivo";
+  if(!confirm("Excluir a chave de acesso de "+name+"? Esse aparelho não poderá mais entrar com esta chave. Você ainda poderá usar sua senha ou outra chave cadastrada."))return;
+  remove.disabled=true;
+  try{const {error}=await db.auth.passkey.delete({passkeyId:remove.dataset.passkeyDelete});if(error)throw error;toast("Chave de acesso excluída.");await loadPasskeys()}
+  catch(err){toast(passkeyError(err));remove.disabled=false}
+ }
+});
+$("refreshPasskeys").addEventListener("click",loadPasskeys);
+
 
 $("authForm").addEventListener("submit",async e=>{e.preventDefault();const email=$("authEmail").value.trim(),password=$("authPassword").value;$("authSubmit").disabled=true;message("authMessage","Aguarde…");try{if(authMode==="login"){const {error}=await db.auth.signInWithPassword({email,password});if(error)throw error}else{const {data,error}=await db.auth.signUp({email,password});if(error)throw error;if(!data.session){message("authMessage","Cadastro criado. Confirme seu e-mail e depois entre na conta.");return}toast("Conta criada com sucesso.")}}catch(err){message("authMessage",friendlyError(err),true)}finally{$("authSubmit").disabled=false}});
 function friendlyError(err){const m=err?.message||"Ocorreu um erro inesperado.";if(m.includes("Invalid login"))return"E-mail ou senha incorretos.";if(m.includes("already registered"))return"Este e-mail já possui cadastro.";if(m.includes("Email not confirmed"))return"Confirme seu e-mail antes de entrar.";return m}
@@ -96,7 +142,7 @@ function openTransaction(t=null){$("transactionForm").reset();$("transactionId")
 $("closeTransaction").onclick=$("cancelTransaction").onclick=()=>$("transactionDialog").close();
 $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();if(!household)return;const id=$("transactionId").value;const payload={household_id:household.id,user_id:currentUser.id,type:$("txType").value,amount:Number($("txAmount").value),description:$("txDescription").value.trim(),category:$("txCategory").value,payment_method:$("txPayment").value,transaction_date:$("txDate").value,owner_label:$("txOwner").value,note:$("txNote").value.trim()||null};try{const q=id?db.from("transactions").update(payload).eq("id",id).eq("household_id",household.id):db.from("transactions").insert(payload);const {error}=await q;if(error)throw error;$("transactionDialog").close();toast(id?"Lançamento atualizado.":"Lançamento salvo.");await loadTransactions()}catch(err){message("txMessage",friendlyError(err),true)}});
 document.addEventListener("click",async e=>{const edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]"),goto=e.target.closest("[data-goto]");if(edit){const t=transactions.find(x=>x.id===edit.dataset.edit);if(t)openTransaction(t)}if(del){if(!confirm("Excluir este lançamento?"))return;const {error}=await db.from("transactions").delete().eq("id",del.dataset.delete).eq("household_id",household.id);if(error)toast(friendlyError(error));else{toast("Lançamento excluído.");await loadTransactions()}}if(goto)navigate(goto.dataset.goto)});
-function navigate(page){document.querySelectorAll(".nav").forEach(n=>n.classList.toggle("active",n.dataset.page===page));$("workspace").classList.toggle("hidden",page!=="dashboard"||!household);$("transactionsPage").classList.toggle("hidden",page!=="transactions"||!household);$("investmentsPage").classList.toggle("hidden",page!=="investments"||!household);$("settingsPage").classList.toggle("hidden",page!=="settings"||!household);$("aiPage").classList.toggle("hidden",page!=="ai"||!household);$("pageTitle").textContent=page==="dashboard"?"Visão geral":page==="transactions"?"Movimentações":page==="investments"?"Investimentos":page==="ai"?"Financeiro360 IA":"Configurações";if(page==="investments")loadInvestments()}
+function navigate(page){document.querySelectorAll(".nav").forEach(n=>n.classList.toggle("active",n.dataset.page===page));$("workspace").classList.toggle("hidden",page!=="dashboard"||!household);$("transactionsPage").classList.toggle("hidden",page!=="transactions"||!household);$("investmentsPage").classList.toggle("hidden",page!=="investments"||!household);$("settingsPage").classList.toggle("hidden",page!=="settings"||!household);$("aiPage").classList.toggle("hidden",page!=="ai"||!household);$("pageTitle").textContent=page==="dashboard"?"Visão geral":page==="transactions"?"Movimentações":page==="investments"?"Investimentos":page==="ai"?"Financeiro360 IA":"Configurações";if(page==="investments")loadInvestments();if(page==="settings")loadPasskeys()}
 document.querySelectorAll(".nav").forEach(n=>n.addEventListener("click",()=>navigate(n.dataset.page)));$("filterType").addEventListener("change",renderHistory);$("filterMonth").addEventListener("change",renderHistory);
 $("settingsForm").addEventListener("submit",async e=>{e.preventDefault();const name=$("settingHouseholdName").value.trim(),goal=Number($("settingGoal").value),deadline=$("settingGoalDeadline").value||null,netIncome=Number($("settingNetIncome").value||0),payday=$("settingPayday").value?Number($("settingPayday").value):null,savingPct=Number($("settingSavingPercent").value);if(goal<=0||!Number.isFinite(goal)){toast("Informe um valor total de meta maior que zero.");return}if(!deadline){toast("Escolha a data final para calcular a economia necessária.");return}if(deadline<today()){toast("A data da meta precisa ser hoje ou uma data futura.");return}if(savingPct<0||savingPct>100||!Number.isFinite(savingPct)){toast("Informe uma porcentagem entre 0 e 100%.");return}if(payday!==null&&(payday<1||payday>31)){toast("O dia de recebimento deve estar entre 1 e 31.");return}const nowDate=new Date(today()+"T12:00:00"),endDate=new Date(deadline+"T12:00:00"),months=(endDate.getFullYear()-nowDate.getFullYear())*12+endDate.getMonth()-nowDate.getMonth()+1,accumulated=Math.max(0,transactions.filter(t=>t.type==="income").reduce((s,t)=>s+Number(t.amount),0)-transactions.filter(t=>t.type==="expense").reduce((s,t)=>s+Number(t.amount),0)),requiredMonthly=Math.max(0,goal-accumulated)/Math.max(1,months);const {error}=await db.from("households").update({name,target_amount:goal,monthly_goal:requiredMonthly,goal_deadline:deadline}).eq("id",household.id);if(error){toast(friendlyError(error));return}const {error:profileError}=await db.from("income_profiles").upsert({household_id:household.id,user_id:currentUser.id,monthly_net_income:netIncome,payday,saving_percentage:savingPct,updated_at:new Date().toISOString()},{onConflict:"household_id,user_id"});if(profileError){toast(friendlyError(profileError));return}household.name=name;household.target_amount=goal;household.monthly_goal=requiredMonthly;household.goal_deadline=deadline;incomeProfile={monthly_net_income:netIncome,payday,saving_percentage:savingPct};$("householdNameView").textContent=name;renderDashboard();toast("Planejamento financeiro salvo.")});
 
