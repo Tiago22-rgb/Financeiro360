@@ -20,7 +20,7 @@ db.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;if(
 async function boot(){const {data:{session}}=await db.auth.getSession();if(session?.user){currentUser=session.user;showApp();await loadWorkspace()}else showAuth()}
 async function loadWorkspace(){if(!currentUser)return;$("userEmail").textContent=currentUser.email;$("avatar").textContent=(currentUser.email||"U")[0].toUpperCase();$("todayLabel").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});$("monthTag").textContent=new Date().toLocaleDateString("pt-BR",{month:"long",year:"numeric"});$("filterMonth").value=monthNow();$("txDate").value=today();$("settingGoalDeadline").min=today();
 try{const {data:members,error}=await db.from("household_members").select("household_id,role").eq("user_id",currentUser.id).limit(1);if(error)throw error;if(!members?.length){household=null;$("setupPanel").classList.remove("hidden");$("workspace").classList.add("hidden");$("transactionsPage").classList.add("hidden");$("settingsPage").classList.add("hidden");$("aiPage").classList.add("hidden");return}
-const {data:h,error:he}=await db.from("households").select("*").eq("id",members[0].household_id).single();if(he)throw he;household=h;$("setupPanel").classList.add("hidden");$("workspace").classList.remove("hidden");$("householdNameView").textContent=h.name;$("settingHouseholdName").value=h.name;$("settingGoal").value=h.target_amount??"";$("settingGoalDeadline").value=h.goal_deadline||"";const {data:profile,error:profileError}=await db.from("income_profiles").select("monthly_net_income,payday,saving_percentage").eq("household_id",h.id).eq("user_id",currentUser.id).maybeSingle();if(profileError)throw profileError;incomeProfile=profile||{monthly_net_income:0,payday:null,saving_percentage:20};$("settingNetIncome").value=incomeProfile.monthly_net_income||"";$("settingPayday").value=incomeProfile.payday||"";$("settingSavingPercent").value=incomeProfile.saving_percentage??20;await loadTransactions();await loadInvestments()
+const {data:h,error:he}=await db.from("households").select("*").eq("id",members[0].household_id).single();if(he)throw he;household=h;$("setupPanel").classList.add("hidden");$("workspace").classList.remove("hidden");$("householdNameView").textContent=h.name;$("settingHouseholdName").value=h.name;$("settingGoal").value=h.target_amount??"";$("settingGoalDeadline").value=h.goal_deadline||"";const {data:profile,error:profileError}=await db.from("income_profiles").select("monthly_net_income,payday,saving_percentage").eq("household_id",h.id).eq("user_id",currentUser.id).maybeSingle();if(profileError)throw profileError;incomeProfile=profile||{monthly_net_income:0,payday:null,saving_percentage:20};$("settingNetIncome").value=incomeProfile.monthly_net_income||"";$("settingPayday").value=incomeProfile.payday||"";$("settingSavingPercent").value=incomeProfile.saving_percentage??20;await loadTransactions();await loadInvestments();await loadAiConsent()
 }catch(err){toast(friendlyError(err))}}
 $("householdForm").addEventListener("submit",async e=>{e.preventDefault();const name=$("householdName").value.trim();const submit=$("householdForm").querySelector('button[type="submit"]');if(submit)submit.disabled=true;try{const {error}=await db.rpc("create_household_with_owner",{p_name:name});if(error)throw error;toast("Espaço financeiro criado!");await loadWorkspace()}catch(err){toast(friendlyError(err))}finally{if(submit)submit.disabled=false}});
 async function loadTransactions(){const {data,error}=await db.from("transactions").select("*").eq("household_id",household.id).order("transaction_date",{ascending:false}).order("created_at",{ascending:false});if(error)throw error;transactions=data||[];renderDashboard();renderHistory()}
@@ -222,25 +222,65 @@ $("telegramLinkButton").addEventListener("click",async()=>{
 });
 
 
+const AI_CONSENT_VERSION="2026-12-29-v1";
+let aiConsentActive=false;
+async function loadAiConsent(){
+ const panel=$("aiConsentPanel"),chat=$("aiChatPanel"),status=$("aiModeStatus");
+ if(!panel||!chat||!currentUser)return;
+ try{
+  const {data,error}=await db.from("ai_privacy_consents").select("consent_version,revoked_at").eq("user_id",currentUser.id).maybeSingle();
+  if(error)throw error;
+  aiConsentActive=!!data&&data.consent_version===AI_CONSENT_VERSION&&!data.revoked_at;
+  panel.classList.toggle("hidden",aiConsentActive);chat.classList.toggle("hidden",!aiConsentActive);
+  status.textContent=aiConsentActive?"Análise com resumo autorizado":"Autorização necessária";
+ }catch(err){
+  aiConsentActive=false;panel.classList.remove("hidden");chat.classList.add("hidden");
+  status.textContent="Não foi possível verificar a autorização";
+  $("aiConsentMessage").textContent="Não foi possível verificar sua autorização. Atualize a página e tente novamente.";
+ }
+}
+$("aiConsentEnable").addEventListener("click",async()=>{
+ if(!currentUser)return;
+ const button=$("aiConsentEnable");button.disabled=true;$("aiConsentMessage").textContent="Salvando sua autorização nesta conta…";
+ try{
+  const {error}=await db.from("ai_privacy_consents").upsert({
+   user_id:currentUser.id,consent_version:AI_CONSENT_VERSION,consented_at:new Date().toISOString(),revoked_at:null
+  },{onConflict:"user_id"});
+  if(error)throw error;
+  aiMessages=[];await loadAiConsent();renderAiMessages();toast("Autorização ativada nesta conta.");
+ }catch(err){$("aiConsentMessage").textContent="Não foi possível salvar a autorização: "+friendlyError(err)}
+ finally{button.disabled=false}
+});
+$("aiRevokeConsent").addEventListener("click",async()=>{
+ if(!currentUser||!aiConsentActive)return;
+ const button=$("aiRevokeConsent");button.disabled=true;
+ try{
+  const {error}=await db.from("ai_privacy_consents").update({revoked_at:new Date().toISOString()}).eq("user_id",currentUser.id);
+  if(error)throw error;
+  aiConsentActive=false;aiMessages=[];await loadAiConsent();toast("Autorização revogada. A IA não consultará novos resumos financeiros.");
+ }catch(err){toast("Não foi possível revogar agora: "+friendlyError(err))}
+ finally{button.disabled=false}
+});
 function renderAiMessages(){
  const host=$("aiMessages");host.innerHTML="";
- if(!aiMessages.length){host.innerHTML='<div class="ai-welcome"><div class="ai-avatar">✦</div><div><b>Olá! Sou a IA do Financeiro360.</b><p>Posso analisar suas receitas, despesas, metas e investimentos com base nos dados cadastrados no aplicativo.</p></div></div>';return}
+ if(!aiMessages.length){host.innerHTML='<div class="ai-welcome"><div class="ai-avatar">✦</div><div><b>Olá! Sou a IA do Financeiro360.</b><p>Posso analisar seus lançamentos deste mês, sua meta e os investimentos cadastrados nesta conta. Apenas resumos minimizados são enviados ao Google Gemini.</p></div></div>';return}
  aiMessages.forEach(item=>{const row=document.createElement("div");row.className="ai-message "+(item.role==="user"?"user":"assistant");const bubble=document.createElement("div");bubble.className="ai-bubble";bubble.textContent=item.content;row.appendChild(bubble);host.appendChild(row)});host.scrollTop=host.scrollHeight;
 }
 async function sendAiMessage(textValue){
  const prompt=String(textValue||"").trim();if(!prompt||!household||!currentUser)return;
+ if(!aiConsentActive){toast("Ative a autorização de privacidade antes de conversar com a IA.");return}
  if(prompt.length>1600){toast("A pergunta deve ter até 1.600 caracteres.");return}
  if($("aiSend").disabled)return;
- aiMessages.push({role:"user",content:prompt});renderAiMessages();$("aiPrompt").value="";$("aiSend").disabled=true;$("aiStatus").textContent="Analisando seus dados e preparando uma resposta…";
+ aiMessages.push({role:"user",content:prompt});renderAiMessages();$("aiPrompt").value="";$("aiSend").disabled=true;$("aiStatus").textContent="Preparando um resumo seguro dos seus dados…";
  try{
   const history=aiMessages.slice(-9,-1);
   const {data,error}=await db.functions.invoke("financeiro360-ai",{body:{message:prompt,history}});
   if(error)throw error;
   const answer=String(data?.answer||"Não consegui formular uma resposta agora.");
-  aiMessages.push({role:"assistant",content:answer});renderAiMessages();$("aiStatus").textContent="Análise concluída. Os valores e projeções dependem dos lançamentos cadastrados.";
+  aiMessages.push({role:"assistant",content:answer});renderAiMessages();$("aiStatus").textContent="Análise concluída com resumos minimizados da sua conta.";
  }catch(err){
   const detail=friendlyError(err);$("aiStatus").textContent="Não foi possível consultar a IA: "+detail;
-  aiMessages.push({role:"assistant",content:"Não consegui concluir essa consulta. Confira se a chave de IA foi configurada no Supabase e tente novamente. Detalhe: "+detail});renderAiMessages();
+  aiMessages.push({role:"assistant",content:"Não consegui concluir essa consulta. "+detail});renderAiMessages();
  }finally{$("aiSend").disabled=false;$("aiPrompt").focus()}
 }
 $("aiChatForm").addEventListener("submit",e=>{e.preventDefault();sendAiMessage($("aiPrompt").value)});
