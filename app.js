@@ -514,7 +514,7 @@ function formatInvestmentProjection(p){
   "Patrimônio bruto estimado: "+brl(p.patrimonio_bruto_estimado),
   "Hipótese: "+p.metodologia,
   "Atenção: "+p.ressalvas
- ].join("\\n");
+ ].join("\n");
 }
 async function sendAiMessage(textValue){
  const prompt=String(textValue||"").trim();if(!prompt||!household||!currentUser)return;
@@ -526,7 +526,7 @@ async function sendAiMessage(textValue){
   const history=aiMessages.slice(-9,-1);
   const shouldAttachPlans=/plano|ação|acompanh|resultado|recomend|estrat[eé]gia/i.test(prompt);const plan_context=shouldAttachPlans?actionPlans.slice(0,8).map(p=>({title:p.title,status:p.status,target_date:p.target_date,outcome_note:p.outcome_note,plan_text:p.plan_text.slice(0,1800)})):[];const {data,error}=await db.functions.invoke("financeiro360-ai",{body:{message:prompt,history,plan_context}});
   if(error)throw error;
-  let answer=String(data?.answer||"Não consegui formular uma resposta agora.");if(data?.investment_projection)answer+="\\n\\n"+formatInvestmentProjection(data.investment_projection);aiGoalPlan=data?.goal_plan||null;renderAiGoalPlan(aiGoalPlan);
+  let answer=String(data?.answer||"Não consegui formular uma resposta agora.");if(data?.investment_projection)answer+="\n\n"+formatInvestmentProjection(data.investment_projection);aiGoalPlan=data?.goal_plan||null;renderAiGoalPlan(aiGoalPlan);
   aiMessages.push({role:"assistant",content:answer});renderAiMessages();$("aiStatus").textContent="Análise concluída com resumos minimizados da sua conta.";
  }catch(err){
   let detail=friendlyError(err);
