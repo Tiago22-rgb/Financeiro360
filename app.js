@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const brl = value => Number(value || 0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const today = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const monthNow = () => today().slice(0,7);
-let currentUser=null, household=null, transactions=[], incomeProfile=null, investmentPositions=[], investmentPreferences=null, authMode="login", toastTimer, aiMessages=[];
+let currentUser=null, household=null, transactions=[], incomeProfile=null, investmentPositions=[], investmentPreferences=null, authMode="login", toastTimer, aiMessages=[], aiGoalPlan=null;
 
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3200)}
 function message(id,text,error=false){$(id).textContent=text;$(id).style.color=error?"#bd4747":"#167653"}
@@ -288,6 +288,32 @@ function appendAiInline(el,text){
   else el.appendChild(document.createTextNode(part.replace(/\*/g,"")));
  }
 }
+function renderAiGoalPlan(plan){
+ const host=$("aiGoalPlan");if(!host)return;
+ host.replaceChildren();
+ if(!plan){host.classList.add("hidden");return}
+ const money=value=>brl(Number(value||0));
+ const heading=document.createElement("div");heading.className="ai-goal-plan-heading";
+ const title=document.createElement("b");title.textContent="Plano da sua meta";heading.appendChild(title);
+ const status=document.createElement("span");status.className="ai-goal-status "+(plan.capacity_status==="capacidade_configurada_suficiente"?"is-ok":"is-attention");
+ status.textContent=plan.capacity_status==="capacidade_configurada_suficiente"?"Capacidade individual compatível":"Precisa de complemento";
+ heading.appendChild(status);host.appendChild(heading);
+ const grid=document.createElement("div");grid.className="ai-goal-plan-grid";
+ const deadline=new Date(String(plan.deadline)+"T12:00:00").toLocaleDateString("pt-BR");
+ const fields=[
+  ["Meta compartilhada",money(plan.target_amount)],
+  ["Prazo",deadline],
+  ["Aportes restantes",String(plan.months_remaining)+" meses"],
+  ["Necessário por mês",money(plan.monthly_required)],
+  ["Sua capacidade mensal",money(plan.individual_monthly_capacity)],
+  ["Diferença mensal",money(plan.monthly_gap)]
+ ];
+ for(const [label,value] of fields){const item=document.createElement("div");item.className="ai-goal-metric";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("b");strong.textContent=value;item.append(small,strong);grid.appendChild(item)}
+ host.appendChild(grid);
+ const note=document.createElement("p");note.className="ai-goal-plan-note";
+ note.textContent="A meta pertence ao espaço compartilhado; a capacidade acima considera apenas esta conta. O Financeiro360 ainda não identifica aportes reservados exclusivamente para essa meta, então não calcula um percentual de progresso fictício.";
+ host.appendChild(note);host.classList.remove("hidden");
+}
 function renderAiMessages(){
  const host=$("aiMessages");host.innerHTML="";
  if(!aiMessages.length){host.innerHTML='<div class="ai-welcome"><div class="ai-avatar">✦</div><div><b>Olá! Sou a IA do Financeiro360.</b><p>Posso analisar seus lançamentos deste mês, sua meta e os investimentos cadastrados nesta conta. Apenas resumos minimizados são enviados ao Google Gemini.</p></div></div>';return}
@@ -303,7 +329,7 @@ async function sendAiMessage(textValue){
   const history=aiMessages.slice(-9,-1);
   const {data,error}=await db.functions.invoke("financeiro360-ai",{body:{message:prompt,history}});
   if(error)throw error;
-  const answer=String(data?.answer||"Não consegui formular uma resposta agora.");
+  const answer=String(data?.answer||"Não consegui formular uma resposta agora.");aiGoalPlan=data?.goal_plan||null;renderAiGoalPlan(aiGoalPlan);
   aiMessages.push({role:"assistant",content:answer});renderAiMessages();$("aiStatus").textContent="Análise concluída com resumos minimizados da sua conta.";
  }catch(err){
   let detail=friendlyError(err);
