@@ -22,8 +22,28 @@ async function routeAuthenticatedUser(user){
   await db.from("beta_access_requests").upsert({user_id:user.id,email:user.email||"",motivation:"Solicitação automática de acesso ao beta."},{onConflict:"user_id",ignoreDuplicates:true});
   showBetaPending();return;
  }
- showApp();await loadWorkspace();
+ showApp();await loadAdminBillingPanel();await loadWorkspace();
 }
+async function loadAdminBillingPanel(){
+ const panel=$("adminBillingPanel");if(!panel||!currentUser)return;
+ const {data,error}=await db.from("account_access").select("account_role,beta_status").eq("user_id",currentUser.id).maybeSingle();
+ if(!error&&data?.account_role==="admin"&&data?.beta_status==="approved")panel.classList.remove("hidden");
+}
+$("createMercadoPagoPlans")?.addEventListener("click",async()=>{
+ const button=$("createMercadoPagoPlans"),status=$("mercadoPagoPlansStatus");
+ button.disabled=true;button.textContent="Criando planos…";status.textContent="Conectando ao Mercado Pago em ambiente de teste.";
+ try{
+  const {data,error}=await db.functions.invoke("mercadopago-billing",{body:{}});
+  if(error)throw error;
+  if(!data?.success)throw new Error(data?.error||"Não foi possível criar os planos.");
+  status.textContent="Planos de teste criados e vinculados: "+(data.plans||[]).map(p=>p.plan_code.toUpperCase()+" (mensal: "+(p.created_monthly?"criado":"já existia")+", anual: "+(p.created_annual?"criado":"já existia")+")").join(" · ");
+  button.textContent="Planos de teste configurados";
+ }catch(err){
+  let detail=err?.message||"Falha ao criar planos.";
+  try{const payload=await err?.context?.clone?.().json();if(payload?.error)detail=payload.error}catch(_){}
+  status.textContent="Não foi possível concluir: "+detail;button.textContent="Tentar novamente";button.disabled=false;
+ }
+});
 async function loadPricingCards(){
  const host=$("pricingCards");if(!host)return;
  const {data,error}=await db.from("plan_catalog").select("plan_code,display_name,monthly_price,annual_price,features").eq("is_public",true).order("monthly_price");
