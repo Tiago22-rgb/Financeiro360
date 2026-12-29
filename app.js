@@ -45,21 +45,44 @@ $("createMercadoPagoPlans")?.addEventListener("click",async()=>{
  }
 });
 async function loadPricingCards(){
- const host=$("pricingCards");if(!host)return;
+ const hosts=[$("pricingCards"),$("accountPricingCards")].filter(Boolean);if(!hosts.length)return;
  const {data,error}=await db.from("plan_catalog").select("plan_code,display_name,monthly_price,annual_price,features").eq("is_public",true).order("monthly_price");
  if(error||!data?.length)return;
- host.replaceChildren();
- for(const plan of data){
-  const card=document.createElement("article");card.className="pricing-card"+(plan.plan_code==="plus"?" featured":"");
-  const tag=document.createElement("span");tag.className="eyebrow";tag.textContent=plan.plan_code==="plus"?"MAIS COMPLETO":plan.plan_code==="family"?"CASAIS E FAMÍLIAS":"PARA COMEÇAR";
-  const title=document.createElement("h3");title.textContent=plan.display_name;
-  const price=document.createElement("strong");const amount=Number(billingCycle==="annual"?plan.annual_price:plan.monthly_price);price.textContent=amount===0?"Grátis":brl(amount)+(billingCycle==="annual"?" /ano":" /mês");
-  const desc=document.createElement("p");desc.textContent=(Array.isArray(plan.features)?plan.features:[]).slice(0,3).join(" · ");
-  const note=document.createElement("small");note.textContent=plan.plan_code==="free"?"Acesso gratuito":"Disponível após o beta; contratação ainda não habilitada.";
-  card.append(tag,title,price,desc,note);host.appendChild(card);
+ let current=null;
+ if(currentUser){const result=await db.from("user_subscriptions").select("plan_code,billing_cycle,status,provider").eq("user_id",currentUser.id).maybeSingle();current=result.data||null;}
+ const status=$("accountSubscriptionStatus");
+ if(status)status.textContent=current?("Plano atual: "+String(current.plan_code).toUpperCase()+" · "+(current.status==="active"?"Assinatura ativa":current.status==="incomplete"?"Aguardando confirmação no checkout":current.status==="past_due"?"Pagamento pendente":current.status==="canceled"?"Assinatura cancelada":"Acesso beta")):"Nenhuma assinatura encontrada.";
+ for(const host of hosts){
+  host.replaceChildren();
+  for(const plan of data){
+   const card=document.createElement("article");card.className="pricing-card"+(plan.plan_code==="plus"?" featured":"");
+   const tag=document.createElement("span");tag.className="eyebrow";tag.textContent=plan.plan_code==="plus"?"MAIS COMPLETO":plan.plan_code==="family"?"CASAIS E FAMÍLIAS":"PARA COMEÇAR";
+   const title=document.createElement("h3");title.textContent=plan.display_name;
+   const amount=Number(billingCycle==="annual"?plan.annual_price:plan.monthly_price);
+   const price=document.createElement("strong");price.textContent=amount===0?"Grátis":brl(amount)+(billingCycle==="annual"?" /ano":" /mês");
+   const desc=document.createElement("p");desc.textContent=(Array.isArray(plan.features)?plan.features:[]).slice(0,3).join(" · ");
+   const note=document.createElement("small");
+   const isCurrent=current?.plan_code===plan.plan_code&&current?.status==="active";
+   note.textContent=isCurrent?"Seu plano atual":plan.plan_code==="free"?"Acesso gratuito":"Checkout seguro pelo Mercado Pago (teste).";
+   const action=document.createElement("button");action.type="button";action.className=plan.plan_code==="plus"?"primary":"ghost";
+   if(plan.plan_code==="free"){action.textContent=current?.plan_code==="free"?"Plano gratuito":"Plano Free";action.disabled=true;}
+   else if(isCurrent){action.textContent="Plano atual";action.disabled=true;}
+   else{action.textContent="Assinar "+(plan.plan_code==="plus"?"Plus":"Family");action.dataset.checkoutPlan=plan.plan_code;action.dataset.checkoutCycle=billingCycle;}
+   card.append(tag,title,price,desc,note,action);host.appendChild(card);
+  }
  }
 }
 document.querySelectorAll("[data-billing]").forEach(button=>button.addEventListener("click",()=>{billingCycle=button.dataset.billing;document.querySelectorAll("[data-billing]").forEach(b=>b.classList.toggle("active",b===button));loadPricingCards()}));
+document.addEventListener("click",async(event)=>{
+ const button=event.target.closest("[data-checkout-plan]");if(!button)return;
+ if(!currentUser){message("authMessage","Entre na sua conta para contratar um plano.",true);return;}
+ button.disabled=true;const original=button.textContent;button.textContent="Preparando checkout…";
+ try{
+  const {data,error}=await db.functions.invoke("billing-checkout",{body:{plan_code:button.dataset.checkoutPlan,billing_cycle:button.dataset.checkoutCycle}});
+  if(error)throw error;if(!data?.init_point)throw new Error(data?.error||"O Mercado Pago não retornou o link de checkout.");
+  window.location.assign(data.init_point);
+ }catch(err){const msg=err?.context?.error||err?.message||"Não foi possível iniciar o checkout.";const status=$("accountSubscriptionStatus");if(status)status.textContent=msg;button.disabled=false;button.textContent=original;}
+});
 $("betaRefresh").addEventListener("click",()=>routeAuthenticatedUser(currentUser));
 $("betaSignOut").addEventListener("click",async()=>{await db.auth.signOut();currentUser=null;showAuth()});
 
