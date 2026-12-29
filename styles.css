@@ -344,3 +344,26 @@ button:active{transform:translateY(1px)}.primary{letter-spacing:.01em}
 .ai-suggestions button{min-height:44px;text-align:left;line-height:1.35;padding:11px 13px;border-radius:13px;border:1px solid rgba(116,148,170,.22);background:rgba(255,255,255,.035);color:var(--text,#e5edf5);transition:transform .18s ease,border-color .18s ease,background .18s ease}
 .ai-suggestions button:hover{transform:translateY(-2px);border-color:rgba(72,215,194,.55);background:rgba(44,191,170,.09)}
 @media(max-width:600px){.ai-suggestions{grid-template-columns:1fr}}
+
+
+/* FINANCEIRO360 — acompanhamento contínuo do Copiloto */
+.save-ai-plan{margin:12px 0 18px;border-color:#6edbd0;color:#9af0e7;background:#102b36}
+.save-ai-plan:hover{background:#153d49}
+.action-plans-tracker{margin:22px 0;padding:20px;border:1px solid rgba(111,210,207,.2);border-radius:18px;background:linear-gradient(145deg,rgba(13,35,47,.92),rgba(12,25,39,.88));box-shadow:0 14px 34px rgba(0,0,0,.14)}
+.action-plans-tracker .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.action-plans-tracker h3{margin:5px 0 0;color:#e8f8f7;font-size:17px}
+.action-plans-tracker .muted{color:#9bb2ba}
+.action-plans-tracker .month-tag{white-space:nowrap}
+.action-plan-card{padding:16px;margin-top:12px;border:1px solid rgba(130,190,196,.16);border-radius:14px;background:rgba(5,18,29,.58)}
+.action-plan-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.action-plan-head b{color:#e9f5f6;font-size:14px;line-height:1.45}
+.action-plan-status{font-size:10px;letter-spacing:.04em;text-transform:uppercase;padding:5px 8px;border-radius:999px;white-space:nowrap;background:rgba(72,205,179,.12);color:#8de4cd}
+.action-plan-status.done{background:rgba(72,205,179,.18);color:#8de4cd}
+.action-plan-status.adjusted{background:rgba(183,151,255,.14);color:#cbb6ff}
+.action-plan-text{color:#c6d7dc;line-height:1.65;font-size:13px;white-space:pre-wrap;max-height:150px;overflow:auto;margin:12px 0}
+.action-plan-card>small{display:block;color:#8ca5ae;font-size:11px}
+.action-plan-outcome{font-size:12px;color:#9de4d7;background:rgba(53,155,145,.1);border-left:2px solid #49b9ac;padding:9px 11px;margin:12px 0 0;line-height:1.5}
+.action-plan-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px}
+.action-plan-actions .text-button{color:#9bded9}
+.action-plans-tracker .empty{color:#9bb2ba}
+@media(max-width:680px){.action-plans-tracker{padding:15px;margin:16px 0}.action-plan-head{flex-direction:column;gap:8px}.action-plan-actions{gap:10px}}
