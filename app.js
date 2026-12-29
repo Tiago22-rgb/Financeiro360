@@ -22,7 +22,7 @@ async function routeAuthenticatedUser(user){
   await db.from("beta_access_requests").upsert({user_id:user.id,email:user.email||"",motivation:"Solicitação automática de acesso ao beta."},{onConflict:"user_id",ignoreDuplicates:true});
   showBetaPending();return;
  }
- showApp();await loadAdminBillingPanel();await loadWorkspace();
+ showApp();await loadAdminBillingPanel();await loadPricingCards();await loadWorkspace();
 }
 async function loadAdminBillingPanel(){
  const panel=$("adminBillingPanel");if(!panel||!currentUser)return;
