@@ -411,6 +411,35 @@ $("loadMarketHistory")?.addEventListener("click",async()=>{
  finally{button.disabled=false;button.textContent="Analisar histórico"}
 });
 
+
+function renderMarketAnalysis(data){
+ const host=$("marketAnalysisResult"),source=$("marketAnalysisSource");if(!host)return;
+ const fmt=v=>Number(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+"%";
+ const real=Number(data.real_return),label=real>0?"ganho real":real<0?"perda real":"estabilidade do poder de compra";
+ const stats=[["CDI acumulado",data.cdi_accumulated],["IPCA acumulado",data.ipca_accumulated],["Resultado real",data.real_return]];
+ host.replaceChildren();
+ const cards=document.createElement("div");cards.className="market-analysis-cards";
+ for(const [name,value] of stats){
+  const card=document.createElement("div");card.className="market-analysis-stat";
+  const small=document.createElement("small");small.textContent=name;
+  const strong=document.createElement("b");strong.textContent=fmt(value);
+  card.append(small,strong);cards.appendChild(card);
+ }
+ host.appendChild(cards);
+ const note=document.createElement("p");note.className="market-history-interpretation";
+ note.textContent="Entre "+data.from+" e "+data.to+" ("+data.months+" meses coincidentes), o CDI apresentou "+label+" de "+fmt(Math.abs(real))+" em relação ao IPCA. "+(real>0?"O CDI ficou acima da inflação no período.":real<0?"A inflação superou o CDI no período.":"Os dois indicadores ficaram praticamente equivalentes.");
+ host.appendChild(note);
+ const method=document.createElement("p");method.className="market-analysis-method";method.textContent="Cálculo: (1 + CDI acumulado) ÷ (1 + IPCA acumulado) − 1. Valores brutos, sem IR, IOF, taxas ou custos. A Selic atual é apenas referência de contexto: "+(data.selic_current||"indisponível")+".";
+ host.appendChild(method);
+ source.textContent="Fonte: "+data.source+" · Séries SGS 12 (CDI), 433 (IPCA) e 432 (Selic). Atualizado em "+new Date(data.checked_at).toLocaleString("pt-BR")+".";
+}
+$("runMarketAnalysis")?.addEventListener("click",async()=>{
+ const button=$("runMarketAnalysis"),host=$("marketAnalysisResult");button.disabled=true;button.textContent="Comparando…";host.textContent="Calculando CDI e IPCA nos mesmos meses…";$("marketAnalysisSource").textContent="";
+ try{const {data,error}=await db.functions.invoke("market-data",{body:{action:"market_analysis"}});if(error)throw error;if(!data||!Number.isFinite(Number(data.real_return)))throw new Error(data?.error||"Não foi possível calcular o resultado real.");renderMarketAnalysis(data)}
+ catch(err){host.textContent="Não foi possível concluir a comparação: "+friendlyError(err)}
+ finally{button.disabled=false;button.textContent="Comparar CDI e IPCA"}
+});
+
 function openInvite(){$("inviteEmail").value="";message("inviteMessage","");$("inviteDialog").showModal()}$("inviteOpen").onclick=$("inviteOpen2").onclick=openInvite;$("closeInvite").onclick=$("cancelInvite").onclick=()=>$("inviteDialog").close();
 $("inviteForm").addEventListener("submit",async e=>{e.preventDefault();const email=$("inviteEmail").value.trim();try{const {error}=await db.rpc("invite_household_member",{p_household_id:household.id,p_email:email});if(error)throw error;$("inviteDialog").close();toast("Pessoa adicionada ao espaço compartilhado.")}catch(err){message("inviteMessage",friendlyError(err),true)}});
 
