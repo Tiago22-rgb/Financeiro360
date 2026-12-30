@@ -1,38 +1,52 @@
 # Financeiro360
 
-Aplicação web de controle financeiro compartilhado para até duas pessoas, em português e com valores em BRL.
+Aplicação web de organização financeira pessoal e compartilhada, em português e com valores em BRL.
 
-## Recursos
-- Cadastro e login por e-mail e senha (Supabase Auth).
-- Espaço financeiro compartilhado com limite de duas pessoas.
-- Receitas, despesas, categorias, formas de pagamento e responsável.
-- Edição e exclusão de lançamentos.
-- Dashboard mensal, saldo, meta de economia e orçamento.
-- Dados sincronizados entre dispositivos pelo Supabase.
-- Políticas de Row Level Security para isolar os dados de cada espaço.
+## Recursos disponíveis no projeto
+
+- Cadastro com nome, login por e-mail e senha e autenticação por chave de acesso/biometria quando suportada.
+- Espaço financeiro com papéis de proprietário e participante.
+- Plano Family: até quatro participantes no espaço (proprietário, assinante Family e até dois convidados vinculados ao assinante), conforme as regras do banco.
+- Convites por e-mail e gerenciamento de participantes com remoção controlada por permissão.
+- Receitas, despesas, categorias, formas de pagamento, histórico e painel mensal.
+- Metas, orçamento, planejamento e análises de comportamento financeiro.
+- Carteira de investimentos, simuladores e indicadores públicos de mercado.
+- Recursos de IA sujeitos à autorização de privacidade do usuário.
+- Integração de vinculação com Telegram.
+- Assinaturas e checkout integrados ao Mercado Pago; o front-end atualmente identifica o checkout como ambiente de teste.
 
 ## Tecnologias
+
 - HTML, CSS e JavaScript.
-- Supabase Auth e Postgres.
+- Supabase Auth, Postgres, Row Level Security e Edge Functions.
 - Supabase JS v2 via CDN.
+- PostHog para métricas opcionais, condicionado ao consentimento de analytics.
+
+## Estrutura principal
+
+- `index.html`: estrutura das telas e formulários.
+- `styles.css`: identidade visual, componentes e responsividade.
+- `app.js`: autenticação, navegação, integrações e lógica de interface.
 
 ## Configuração
-O arquivo `app.js` contém a URL do projeto e a chave publicável do Supabase. A chave publicável/anon é própria para uso no cliente; nunca inclua chaves `service_role` no navegador.
+
+A URL do projeto Supabase e a chave publicável ficam no cliente em `app.js`. A chave publicável/anon é destinada ao uso no navegador e não substitui as políticas RLS. Nunca inclua chaves `service_role`, segredos de API, tokens privados ou credenciais de provedores no código público.
 
 Projeto Supabase: https://supabase.com/dashboard/project/dgwrdcpypbatdwkvjpgp
 
 ## Executar localmente
-Abra `index.html` com um servidor estático local (por exemplo, Live Server). O uso de autenticação e chamadas ao Supabase requer conexão à internet.
+
+Sirva a pasta por um servidor estático local (por exemplo, Live Server). Autenticação, dados e integrações exigem conexão com a internet e configuração correta das URLs permitidas no Supabase.
 
 ## Publicação
-Ative GitHub Pages nas configurações do repositório, usando a branch `main` e a pasta raiz. Configure as URLs permitidas de redirecionamento e o site URL em Authentication → URL Configuration no Supabase para o endereço publicado.
 
-## Primeiro uso
-1. Crie uma conta com e-mail e senha.
-2. Confirme o e-mail, caso a confirmação esteja habilitada.
-3. Entre e crie o espaço financeiro.
-4. A outra pessoa cria sua própria conta.
-5. Convide-a pelo e-mail cadastrado.
+O projeto usa GitHub Pages na branch `main`, pasta raiz. Configure a URL publicada em Authentication → URL Configuration no Supabase e confirme os domínios de retorno das integrações antes de liberar o uso público.
 
-## Segurança
-As tabelas públicas têm RLS habilitado. Acesso anônimo às tabelas foi revogado. A função de convite verifica a identidade autenticada, o papel de proprietário e o limite de dois membros. Não é necessário compartilhar senhas entre os usuários.
+## Segurança e privacidade
+
+- As tabelas de dados do aplicativo usam Row Level Security; as políticas devem ser revisadas junto com cada alteração de schema.
+- A autorização de convites e remoções também é validada no banco, não apenas na interface.
+- Remover alguém do espaço compartilhado não deve apagar a conta individual nem cancelar sua assinatura.
+- A IA depende de consentimento específico; analytics depende de consentimento separado.
+- Não armazene segredos de integração no navegador.
+- Antes de ativar cobranças reais, revise credenciais, webhooks, URLs de retorno, reconciliação de status e testes de ponta a ponta em ambiente de produção.
