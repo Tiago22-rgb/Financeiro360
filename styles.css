@@ -521,3 +521,16 @@ table{max-width:100%}
 
 /* Beta launch and commercial pricing */
 .pricing-preview{width:min(100%,980px);margin:28px auto 0}.pricing-heading{text-align:center;margin-bottom:18px}.pricing-heading h2{font-size:23px;margin:8px 0}.pricing-heading p,.pricing-footnote{color:var(--muted);font-size:12px;line-height:1.6}.billing-switch{display:inline-flex;gap:4px;padding:4px;background:#eaf1ec;border-radius:999px;margin:12px auto}.billing-switch button{background:transparent;color:#52645a;border-radius:999px;padding:8px 13px;font-size:11px;font-weight:700}.billing-switch button.active{background:white;color:var(--green);box-shadow:0 2px 8px #173d2812}.pricing-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.pricing-card{background:white;border:1px solid var(--line);border-radius:15px;padding:18px;min-width:0}.pricing-card.featured{border-color:#55a37b;box-shadow:0 8px 24px #16765312}.pricing-card h3{font-size:14px;margin:10px 0}.pricing-card strong{display:block;font:700 22px Manrope;color:var(--green);margin:12px 0}.pricing-card strong small{font-size:11px;font-weight:500}.pricing-card p,.pricing-card>small{display:block;color:var(--muted);font-size:11px;line-height:1.55}.pricing-footnote{text-align:center}.beta-pending-shell{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 15% 15%,#dceee3 0,transparent 35%),var(--bg)}.beta-pending-card{width:min(100%,480px);padding:34px;background:white;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);text-align:center}.beta-pending-card .logo{margin:0 auto 20px}.beta-pending-card h1{font-size:25px;margin:10px 0}.beta-pending-card p{line-height:1.65}.beta-status{display:inline-flex;align-items:center;gap:8px;padding:10px 13px;background:#fff7e7;color:#8b641c;border-radius:999px;font-size:11px;font-weight:700;margin:12px 0}.beta-status i{width:7px;height:7px;border-radius:50%;background:#d49b2d}@media(max-width:700px){.pricing-grid{grid-template-columns:1fr}.pricing-card{padding:15px}.pricing-heading h2{font-size:19px}.beta-pending-card{padding:25px 18px}}
+
+
+/* Acessibilidade: respeita a preferência do sistema por movimento reduzido. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
