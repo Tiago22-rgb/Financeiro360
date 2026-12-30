@@ -46,6 +46,9 @@ function showBetaPending(){$("authView").classList.add("hidden");$("appView").cl
 async function routeAuthenticatedUser(user){
  if(!user)return showAuth();
  $("betaPendingView").classList.add("hidden");
+ const {data:membership,error:membershipError}=await db.from("household_members").select("household_id").eq("user_id",user.id).eq("role","member").limit(1).maybeSingle();
+ if(membershipError){showAuth();message("authMessage","Não foi possível validar seu convite. Tente novamente.",true);return}
+ if(membership){showApp();await loadAdminBillingPanel();await loadPricingCards();await loadWorkspace();return}
  const {data:access,error}=await db.from("account_access").select("beta_status").eq("user_id",user.id).maybeSingle();
  if(error){showAuth();message("authMessage","Não foi possível validar seu acesso. Tente novamente.",true);return}
  if(!access||access.beta_status!=="approved"){
