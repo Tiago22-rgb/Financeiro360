@@ -35,7 +35,7 @@ const $ = id => document.getElementById(id);
 const brl = value => Number(value || 0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const today = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const monthNow = () => today().slice(0,7);
-let currentUser=null, currentSubscription=null, household=null, transactions=[], incomeProfile=null, investmentPositions=[], investmentPreferences=null, authMode="login", toastTimer, aiMessages=[], aiGoalPlan=null, actionPlans=[];
+let currentUser=null, currentSubscription=null, household=null, householdRole=null, transactions=[], incomeProfile=null, investmentPositions=[], investmentPreferences=null, authMode="login", toastTimer, aiMessages=[], aiGoalPlan=null, actionPlans=[];
 
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3200)}
 function message(id,text,error=false){$(id).textContent=text;$(id).style.color=error?"#bd4747":"#167653"}
@@ -197,8 +197,8 @@ $("signOut").addEventListener("click",async()=>{await db.auth.signOut();househol
 db.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;if(currentUser){setTimeout(()=>routeAuthenticatedUser(currentUser),0)}else{$("betaPendingView").classList.add("hidden");showAuth()}});
 async function boot(){loadPricingCards();const {data:{session}}=await db.auth.getSession();if(session?.user){currentUser=session.user;await routeAuthenticatedUser(currentUser)}else showAuth()}
 async function loadWorkspace(){if(!currentUser)return;$("userEmail").textContent=currentUser.email;$("avatar").textContent=(currentUser.email||"U")[0].toUpperCase();$("todayLabel").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});$("monthTag").textContent=new Date().toLocaleDateString("pt-BR",{month:"long",year:"numeric"});$("filterMonth").value=monthNow();$("txDate").value=today();$("settingGoalDeadline").min=today();
-try{const {data:members,error}=await db.from("household_members").select("household_id,role").eq("user_id",currentUser.id).limit(1);if(error)throw error;if(!members?.length){household=null;$("setupPanel").classList.remove("hidden");$("workspace").classList.add("hidden");$("transactionsPage").classList.add("hidden");$("settingsPage").classList.add("hidden");$("aiPage").classList.add("hidden");return}
-const {data:h,error:he}=await db.from("households").select("*").eq("id",members[0].household_id).single();if(he)throw he;household=h;$("setupPanel").classList.add("hidden");$("workspace").classList.remove("hidden");$("householdNameView").textContent=h.name;$("settingHouseholdName").value=h.name;$("settingGoal").value=h.target_amount??"";$("settingGoalDeadline").value=h.goal_deadline||"";const {data:profile,error:profileError}=await db.from("income_profiles").select("monthly_net_income,payday,saving_percentage").eq("household_id",h.id).eq("user_id",currentUser.id).maybeSingle();if(profileError)throw profileError;incomeProfile=profile||{monthly_net_income:0,payday:null,saving_percentage:20};$("settingNetIncome").value=incomeProfile.monthly_net_income||"";$("settingPayday").value=incomeProfile.payday||"";$("settingSavingPercent").value=incomeProfile.saving_percentage??20;await loadTransactions();await loadInvestments();await loadAiConsent();await loadActionPlans();renderScenarioSimulator()
+try{const {data:members,error}=await db.from("household_members").select("household_id,role").eq("user_id",currentUser.id).limit(1);if(error)throw error;if(!members?.length){household=null;householdRole=null;$("setupPanel").classList.remove("hidden");$("workspace").classList.add("hidden");$("transactionsPage").classList.add("hidden");$("settingsPage").classList.add("hidden");$("aiPage").classList.add("hidden");return}
+const {data:h,error:he}=await db.from("households").select("*").eq("id",members[0].household_id).single();if(he)throw he;household=h;householdRole=members[0].role;await loadHouseholdMembers();$("setupPanel").classList.add("hidden");$("workspace").classList.remove("hidden");$("householdNameView").textContent=h.name;$("settingHouseholdName").value=h.name;$("settingGoal").value=h.target_amount??"";$("settingGoalDeadline").value=h.goal_deadline||"";const {data:profile,error:profileError}=await db.from("income_profiles").select("monthly_net_income,payday,saving_percentage").eq("household_id",h.id).eq("user_id",currentUser.id).maybeSingle();if(profileError)throw profileError;incomeProfile=profile||{monthly_net_income:0,payday:null,saving_percentage:20};$("settingNetIncome").value=incomeProfile.monthly_net_income||"";$("settingPayday").value=incomeProfile.payday||"";$("settingSavingPercent").value=incomeProfile.saving_percentage??20;await loadTransactions();await loadInvestments();await loadAiConsent();await loadActionPlans();renderScenarioSimulator()
 }catch(err){toast(friendlyError(err))}}
 $("householdForm").addEventListener("submit",async e=>{e.preventDefault();const name=$("householdName").value.trim();const submit=$("householdForm").querySelector('button[type="submit"]');if(submit)submit.disabled=true;try{const {error}=await db.rpc("create_household_with_owner",{p_name:name});if(error)throw error;toast("Espaço financeiro criado!");await loadWorkspace()}catch(err){toast(friendlyError(err))}finally{if(submit)submit.disabled=false}});
 async function loadTransactions(){const {data,error}=await db.from("transactions").select("*").eq("household_id",household.id).order("transaction_date",{ascending:false}).order("created_at",{ascending:false});if(error)throw error;transactions=data||[];renderDashboard();renderHistory()}
@@ -564,8 +564,40 @@ $("runMarketAnalysis")?.addEventListener("click",async()=>{
  finally{button.disabled=false;button.textContent="Comparar CDI e IPCA"}
 });
 
-function openInvite(){$("inviteEmail").value="";message("inviteMessage","");$("inviteDialog").showModal()}$("inviteOpen").onclick=$("inviteOpen2").onclick=openInvite;$("closeInvite").onclick=$("cancelInvite").onclick=()=>$("inviteDialog").close();
-$("inviteForm").addEventListener("submit",async e=>{e.preventDefault();const email=$("inviteEmail").value.trim();try{const {error}=await db.rpc("invite_household_member",{p_household_id:household.id,p_email:email});if(error)throw error;$("inviteDialog").close();toast("Pessoa adicionada ao espaço compartilhado.")}catch(err){message("inviteMessage",friendlyError(err),true)}});
+async function loadHouseholdMembers(){
+ const host=$("householdMembersList");if(!host||!household||!currentUser)return;
+ host.replaceChildren();const loading=document.createElement("p");loading.className="muted small";loading.textContent="Carregando participantes…";host.appendChild(loading);
+ try{
+  const [{data:members,error},{data:subscription,error:subError}]=await Promise.all([
+   db.from("household_members").select("user_id,role,invited_by").eq("household_id",household.id),
+   db.from("user_subscriptions").select("plan_code,status").eq("user_id",currentUser.id).maybeSingle()
+  ]);
+  if(error)throw error;if(subError)throw subError;
+  const list=Array.isArray(members)?members:[],isOwner=householdRole==="owner";
+  const isFamily=!isOwner&&subscription?.plan_code==="family"&&subscription?.status==="active";
+  const ownInvites=list.filter(m=>m.invited_by===currentUser.id).length;
+  const canInvite=list.length<4&&(isOwner||(isFamily&&ownInvites<2));
+  for(const button of [$("inviteOpen"),$("inviteOpen2")])if(button){button.disabled=!canInvite;button.title=!canInvite?(list.length>=4?"Espaço completo (4 pessoas).":"Seu plano não permite novos convites no momento."):"";}
+  host.replaceChildren();
+  const summary=document.createElement("p");summary.className="muted small";summary.textContent=list.length+" de 4 participantes"+(isFamily?" · Convites usados por você: "+ownInvites+"/2":"");host.appendChild(summary);
+  for(const member of list){
+   const item=document.createElement("div");item.className="household-member";
+   const info=document.createElement("div");const name=document.createElement("b");
+   name.textContent=member.user_id===currentUser.id?"Você":member.role==="owner"?"Proprietário":"Membro";
+   const detail=document.createElement("small");detail.className="muted";detail.textContent=member.role==="owner"?"Responsável pelo espaço":member.invited_by===currentUser.id?"Convidado por você":"Participante do espaço";
+   info.append(name,detail);item.appendChild(info);
+   const mayRemove=member.role!=="owner"&&member.user_id!==currentUser.id&&(isOwner||(isFamily&&member.invited_by===currentUser.id));
+   if(mayRemove){const remove=document.createElement("button");remove.type="button";remove.className="danger-ghost";remove.textContent="Remover";remove.addEventListener("click",async()=>{
+    if(!confirm("Remover esta pessoa do espaço compartilhado? A conta Financeiro360 e a assinatura dela não serão excluídas nem canceladas."))return;
+    remove.disabled=true;try{const {error}=await db.rpc("remove_household_member",{p_household_id:household.id,p_user_id:member.user_id});if(error)throw error;toast("Pessoa removida do espaço compartilhado.");await loadHouseholdMembers()}catch(err){toast(friendlyError(err));remove.disabled=false}
+   });item.appendChild(remove)}
+   host.appendChild(item);
+  }
+ }catch(err){host.replaceChildren();const error=document.createElement("p");error.className="notice error";error.textContent="Não foi possível carregar participantes: "+friendlyError(err);host.appendChild(error)}
+}
+function openInvite(){if($("inviteOpen")?.disabled||$("inviteOpen2")?.disabled){toast("Não há permissão ou vagas disponíveis para novos convites.");return}$("inviteEmail").value="";message("inviteMessage","");$("inviteDialog").showModal()}
+$("inviteOpen").onclick=$("inviteOpen2").onclick=openInvite;$("closeInvite").onclick=$("cancelInvite").onclick=()=>$("inviteDialog").close();
+$("inviteForm").addEventListener("submit",async e=>{e.preventDefault();const email=$("inviteEmail").value.trim();try{const {error}=await db.rpc("invite_household_member",{p_household_id:household.id,p_email:email});if(error)throw error;$("inviteDialog").close();toast("Pessoa adicionada ao espaço compartilhado.");await loadHouseholdMembers()}catch(err){message("inviteMessage",friendlyError(err),true)}});
 
 $("telegramLinkButton").addEventListener("click",async()=>{
   const button=$("telegramLinkButton"),output=$("telegramLinkCode");
