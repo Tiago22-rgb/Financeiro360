@@ -83,6 +83,7 @@ $("reconcileMercadoPagoSubscription")?.addEventListener("click",async()=>{
   if(!data?.success)throw new Error(data?.error||"Não foi possível consultar a assinatura.");
   const labels={authorized:"autorizada",pending:"pendente",paused:"pausada",cancelled:"cancelada"};
   status.textContent="Mercado Pago: "+(labels[data.subscription_status]||data.subscription_status)+". Financeiro360: "+data.financeiro360_status+". "+(data.updated?"Status sincronizado com sucesso.":"Ainda não há autorização confirmada; nenhum acesso pago foi liberado.");
+  await loadPricingCards();
   button.textContent=data.updated?"Assinatura verificada":"Consultar novamente";
  }catch(err){
   let detail=err?.message||"Falha ao consultar assinatura.";
