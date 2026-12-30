@@ -1,6 +1,36 @@
 const SUPABASE_URL = "https://dgwrdcpypbatdwkvjpgp.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_otMJI5jpwtlTTL3dNAb2zA_S5tgAl8e";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const ANALYTICS_CONSENT_KEY = "f360_analytics_consent_v1";
+function analyticsConsent(){try{return localStorage.getItem(ANALYTICS_CONSENT_KEY)}catch(_){return null}}
+function track(eventName, properties={}){
+ if(analyticsConsent()!=="accepted"||!window.posthog||typeof window.posthog.capture!=="function")return;
+ try{window.posthog.capture(eventName,properties)}catch(_){}
+}
+function setupAnalyticsConsent(){
+ const banner=document.getElementById("analyticsConsent");
+ if(!banner)return;
+ const choice=analyticsConsent();
+ if(choice==="accepted"){
+  window.posthog?.opt_in_capturing?.();
+  track("f360_page_view",{view:"public"});
+  return;
+ }
+ if(choice==="declined"){window.posthog?.opt_out_capturing?.();return}
+ banner.classList.remove("hidden");
+ document.getElementById("analyticsAccept")?.addEventListener("click",()=>{
+  try{localStorage.setItem(ANALYTICS_CONSENT_KEY,"accepted")}catch(_){}
+  window.posthog?.opt_in_capturing?.();
+  banner.classList.add("hidden");
+  track("f360_analytics_consent",{choice:"accepted"});
+  track("f360_page_view",{view:"public"});
+ });
+ document.getElementById("analyticsDecline")?.addEventListener("click",()=>{
+  try{localStorage.setItem(ANALYTICS_CONSENT_KEY,"declined")}catch(_){}
+  window.posthog?.opt_out_capturing?.();
+  banner.classList.add("hidden");
+ });
+}
 const $ = id => document.getElementById(id);
 const brl = value => Number(value || 0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const today = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
@@ -10,7 +40,7 @@ let currentUser=null, household=null, transactions=[], incomeProfile=null, inves
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3200)}
 function message(id,text,error=false){$(id).textContent=text;$(id).style.color=error?"#bd4747":"#167653"}
 function showAuth(){ $("authView").classList.remove("hidden");$("appView").classList.add("hidden"); }
-function showApp(){ $("authView").classList.add("hidden");$("appView").classList.remove("hidden"); }
+function showApp(){ $("authView").classList.add("hidden");$("appView").classList.remove("hidden");track("f360_area_viewed",{area:"app"}); }
 let billingCycle="monthly";
 function showBetaPending(){$("authView").classList.add("hidden");$("appView").classList.add("hidden");$("betaPendingView").classList.remove("hidden")}
 async function routeAuthenticatedUser(user){
@@ -89,15 +119,16 @@ async function loadPricingCards(){
  }
 }
 document.querySelectorAll("[data-billing]").forEach(button=>button.addEventListener("click",()=>{billingCycle=button.dataset.billing;document.querySelectorAll("[data-billing]").forEach(b=>b.classList.toggle("active",b===button));loadPricingCards()}));
+document.addEventListener("click",event=>{const nav=event.target.closest(".nav[data-page]");if(nav)track("f360_feature_opened",{feature:nav.dataset.page})});
 document.addEventListener("click",async(event)=>{
  const button=event.target.closest("[data-checkout-plan]");if(!button)return;
  if(!currentUser){message("authMessage","Entre na sua conta para contratar um plano.",true);return;}
- button.disabled=true;const original=button.textContent;button.textContent="Preparando checkout…";
+ button.disabled=true;const original=button.textContent;button.textContent="Preparando checkout…";track("f360_checkout_started",{plan:button.dataset.checkoutPlan,cycle:button.dataset.checkoutCycle});
  try{
   const {data,error}=await db.functions.invoke("billing-checkout",{body:{plan_code:button.dataset.checkoutPlan,billing_cycle:button.dataset.checkoutCycle}});
   if(error)throw error;if(!data?.init_point)throw new Error(data?.error||"O Mercado Pago não retornou o link de checkout.");
-  window.location.assign(data.init_point);
- }catch(err){const msg=err?.context?.error||err?.message||"Não foi possível iniciar o checkout.";const status=$("accountSubscriptionStatus");if(status)status.textContent=msg;button.disabled=false;button.textContent=original;}
+  track("f360_checkout_redirected",{plan:button.dataset.checkoutPlan,cycle:button.dataset.checkoutCycle});window.location.assign(data.init_point);
+ }catch(err){track("f360_checkout_error",{stage:"checkout_init"});const msg=err?.context?.error||err?.message||"Não foi possível iniciar o checkout.";const status=$("accountSubscriptionStatus");if(status)status.textContent=msg;button.disabled=false;button.textContent=original;}
 });
 $("betaRefresh").addEventListener("click",()=>routeAuthenticatedUser(currentUser));
 $("betaSignOut").addEventListener("click",async()=>{await db.auth.signOut();currentUser=null;showAuth()});
@@ -159,7 +190,7 @@ $("passkeyList").addEventListener("click",async e=>{
 $("refreshPasskeys").addEventListener("click",loadPasskeys);
 
 
-$("authForm").addEventListener("submit",async e=>{e.preventDefault();const email=$("authEmail").value.trim(),password=$("authPassword").value;$("authSubmit").disabled=true;message("authMessage","Aguarde…");try{if(authMode==="login"){const {error}=await db.auth.signInWithPassword({email,password});if(error)throw error}else{const {data,error}=await db.auth.signUp({email,password});if(error)throw error;if(!data.session){message("authMessage","Cadastro criado. Confirme seu e-mail e depois entre na conta.");return}toast("Conta criada com sucesso.")}}catch(err){message("authMessage",friendlyError(err),true)}finally{$("authSubmit").disabled=false}});
+$("authForm").addEventListener("submit",async e=>{e.preventDefault();const email=$("authEmail").value.trim(),password=$("authPassword").value;$("authSubmit").disabled=true;message("authMessage","Aguarde…");try{if(authMode==="login"){const {error}=await db.auth.signInWithPassword({email,password});if(error)throw error;track("f360_login_completed",{method:"password"})}else{const {data,error}=await db.auth.signUp({email,password});if(error)throw error;track("f360_signup_completed",{method:"password"});if(!data.session){message("authMessage","Cadastro criado. Confirme seu e-mail e depois entre na conta.");return}toast("Conta criada com sucesso.")}}catch(err){message("authMessage",friendlyError(err),true)}finally{$("authSubmit").disabled=false}});
 function friendlyError(err){const m=err?.message||"Ocorreu um erro inesperado.";if(m.includes("Invalid login"))return"E-mail ou senha incorretos.";if(m.includes("already registered"))return"Este e-mail já possui cadastro.";if(m.includes("Email not confirmed"))return"Confirme seu e-mail antes de entrar.";return m}
 $("signOut").addEventListener("click",async()=>{await db.auth.signOut();household=null;transactions=[];showAuth()});
 db.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;if(currentUser){setTimeout(()=>routeAuthenticatedUser(currentUser),0)}else{$("betaPendingView").classList.add("hidden");showAuth()}});
@@ -773,4 +804,5 @@ $("aiChatForm").addEventListener("submit",e=>{e.preventDefault();sendAiMessage($
 $("aiClear").addEventListener("click",()=>{aiMessages=[];renderAiMessages();$("aiStatus").textContent="Nova conversa iniciada."});
 document.querySelectorAll("[data-ai-prompt]").forEach(btn=>btn.addEventListener("click",()=>{const value=btn.dataset.aiPrompt;$("aiPrompt").value=value;sendAiMessage(value)}));
 
+setupAnalyticsConsent();
 boot();
