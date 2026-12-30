@@ -579,7 +579,7 @@ async function loadHouseholdMembers(){
   const canInvite=list.length<4&&(isOwner||(isFamily&&ownInvites<2));
   for(const button of [$("inviteOpen"),$("inviteOpen2")])if(button){button.disabled=!canInvite;button.title=!canInvite?(list.length>=4?"Espaço completo (4 pessoas).":"Seu plano não permite novos convites no momento."):"";}
   host.replaceChildren();
-  const summary=document.createElement("p");summary.className="muted small";summary.textContent=list.length+" de 4 participantes"+(isFamily?" · Convites usados por você: "+ownInvites+"/2":"");host.appendChild(summary);
+  const summary=document.createElement("p");summary.className="muted small";summary.textContent=isOwner?"Você é o proprietário e pode visualizar e remover qualquer participante.":isFamily?"Você tem autorização para adicionar até 2 pessoas ao espaço compartilhado.":"";if(summary.textContent)host.appendChild(summary);
   for(const member of list){
    const item=document.createElement("div");item.className="household-member";
    const info=document.createElement("div");const name=document.createElement("b");
