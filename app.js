@@ -615,7 +615,7 @@ $("removeHouseholdSelected").addEventListener("click",async()=>{
   $("householdManageDialog").close();toast("Pessoa removida do espaço compartilhado.");await loadHouseholdMembers();
  }catch(err){toast(friendlyError(err));button.disabled=false}
  finally{button.textContent="Remover selecionado"}
-}
+});
 function openInvite(){if($("inviteOpen")?.disabled||$("inviteOpen2")?.disabled){toast("Não há permissão ou vagas disponíveis para novos convites.");return}$("inviteEmail").value="";message("inviteMessage","");$("inviteDialog").showModal()}
 $("inviteOpen").onclick=$("inviteOpen2").onclick=openInvite;$("closeInvite").onclick=$("cancelInvite").onclick=()=>$("inviteDialog").close();
 $("inviteForm").addEventListener("submit",async e=>{e.preventDefault();const email=$("inviteEmail").value.trim();try{const {error}=await db.rpc("invite_household_member",{p_household_id:household.id,p_email:email});if(error)throw error;$("inviteDialog").close();toast("Pessoa adicionada ao espaço compartilhado.");await loadHouseholdMembers()}catch(err){message("inviteMessage",friendlyError(err),true)}});
