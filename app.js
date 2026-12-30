@@ -567,6 +567,7 @@ $("runMarketAnalysis")?.addEventListener("click",async()=>{
  finally{button.disabled=false;button.textContent="Comparar CDI e IPCA"}
 });
 
+let householdManageMembers=[];
 async function loadHouseholdMembers(){
  const host=$("householdMembersList");if(!host||!household||!currentUser)return;
  host.replaceChildren();const loading=document.createElement("p");loading.className="muted small";loading.textContent="Carregando participantes…";host.appendChild(loading);
@@ -581,23 +582,39 @@ async function loadHouseholdMembers(){
   const ownInvites=list.filter(m=>m.invited_by===currentUser.id).length;
   const canInvite=list.length<4&&(isOwner||(isFamily&&ownInvites<2));
   for(const button of [$("inviteOpen"),$("inviteOpen2")])if(button){button.disabled=!canInvite;button.title=!canInvite?(list.length>=4?"Espaço completo (4 pessoas).":"Seu plano não permite novos convites no momento."):"";}
+  householdManageMembers=list.filter(member=>member.user_id!==currentUser.id&&member.role!=="owner"&&(isOwner||(isFamily&&member.invited_by===currentUser.id)));
   host.replaceChildren();
-  const summary=document.createElement("p");summary.className="muted small";summary.textContent=isOwner?"Você é o proprietário e pode visualizar e remover qualquer participante.":isFamily?"Você tem autorização para adicionar até 2 pessoas ao espaço compartilhado.":"";if(summary.textContent)host.appendChild(summary);
-  for(const member of list){
-   if(!isOwner&&member.role==="owner")continue;
-   const item=document.createElement("div");item.className="household-member";
-   const info=document.createElement("div");const name=document.createElement("b");
-   name.textContent=member.user_id===currentUser.id?"Você":member.role==="owner"?"Proprietário":"Membro";
-   const detail=document.createElement("small");detail.className="muted";detail.textContent=member.role==="owner"?"Responsável pelo espaço":member.invited_by===currentUser.id?"Convidado por você":"Participante do espaço";
-   info.append(name,detail);item.appendChild(info);
-   const mayRemove=member.role!=="owner"&&member.user_id!==currentUser.id&&(isOwner||(isFamily&&member.invited_by===currentUser.id));
-   if(mayRemove){const remove=document.createElement("button");remove.type="button";remove.className="danger-ghost";remove.textContent="Remover";remove.addEventListener("click",async()=>{
-    if(!confirm("Remover esta pessoa do espaço compartilhado? A conta Financeiro360 e a assinatura dela não serão excluídas nem canceladas."))return;
-    remove.disabled=true;try{const {error}=await db.rpc("remove_household_member",{p_household_id:household.id,p_user_id:member.user_id});if(error)throw error;toast("Pessoa removida do espaço compartilhado.");await loadHouseholdMembers()}catch(err){toast(friendlyError(err));remove.disabled=false}
-   });item.appendChild(remove)}
-   host.appendChild(item);
-  }
+  const summary=document.createElement("p");summary.className="muted small";summary.textContent=isOwner?"Gerencie os participantes do espaço em uma tabela.":isFamily?"Você pode gerenciar as pessoas que convidou.":"Participantes do espaço compartilhado.";host.appendChild(summary);
+  const manage=document.createElement("button");manage.type="button";manage.className="ghost";manage.id="manageHouseholdOpen";manage.textContent="Gerenciar participantes";manage.disabled=householdManageMembers.length===0;manage.addEventListener("click",openManageHousehold);host.appendChild(manage);
+  renderHouseholdManageTable();
  }catch(err){host.replaceChildren();const error=document.createElement("p");error.className="notice error";error.textContent="Não foi possível carregar participantes: "+friendlyError(err);host.appendChild(error)}
+}
+function renderHouseholdManageTable(){
+ const body=$("householdManageTableBody");if(!body)return;body.replaceChildren();
+ if(!householdManageMembers.length){const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=3;cell.className="empty";cell.textContent="Nenhuma pessoa disponível para remoção.";row.appendChild(cell);body.appendChild(row);$("removeHouseholdSelected").disabled=true;return}
+ householdManageMembers.forEach((member,index)=>{
+  const row=document.createElement("tr");
+  const choice=document.createElement("td");const radio=document.createElement("input");radio.type="radio";radio.name="householdRemoveChoice";radio.value=member.user_id;radio.setAttribute("aria-label","Selecionar participante "+(index+1));choice.appendChild(radio);
+  const person=document.createElement("td");const name=document.createElement("b");name.textContent="Participante "+(index+1);const code=document.createElement("small");code.className="muted";code.textContent="Identificação: "+member.user_id.slice(0,8);person.append(name,document.createElement("br"),code);
+  const relation=document.createElement("td");relation.textContent=member.invited_by===currentUser.id?"Convidado por você":"Convidado por outro participante";
+  row.append(choice,person,relation);body.appendChild(row);
+ });
+ $("removeHouseholdSelected").disabled=true;
+ body.querySelectorAll('input[name="householdRemoveChoice"]').forEach(radio=>radio.addEventListener("change",()=>$("removeHouseholdSelected").disabled=false));
+}
+function openManageHousehold(){renderHouseholdManageTable();$("householdManageDialog").showModal()}
+$("closeHouseholdManage").addEventListener("click",()=>$("householdManageDialog").close());
+$("cancelHouseholdManage").addEventListener("click",()=>$("householdManageDialog").close());
+$("removeHouseholdSelected").addEventListener("click",async()=>{
+ const selected=document.querySelector('input[name="householdRemoveChoice"]:checked');if(!selected)return;
+ const member=householdManageMembers.find(item=>item.user_id===selected.value);if(!member)return;
+ if(!confirm("Remover o participante selecionado do espaço compartilhado? A conta Financeiro360 e a assinatura dele não serão excluídas nem canceladas."))return;
+ const button=$("removeHouseholdSelected");button.disabled=true;button.textContent="Removendo…";
+ try{
+  const {error}=await db.rpc("remove_household_member",{p_household_id:household.id,p_user_id:member.user_id});if(error)throw error;
+  $("householdManageDialog").close();toast("Pessoa removida do espaço compartilhado.");await loadHouseholdMembers();
+ }catch(err){toast(friendlyError(err));button.disabled=false}
+ finally{button.textContent="Remover selecionado"}
 }
 function openInvite(){if($("inviteOpen")?.disabled||$("inviteOpen2")?.disabled){toast("Não há permissão ou vagas disponíveis para novos convites.");return}$("inviteEmail").value="";message("inviteMessage","");$("inviteDialog").showModal()}
 $("inviteOpen").onclick=$("inviteOpen2").onclick=openInvite;$("closeInvite").onclick=$("cancelInvite").onclick=()=>$("inviteDialog").close();
