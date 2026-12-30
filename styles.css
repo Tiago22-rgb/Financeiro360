@@ -550,3 +550,10 @@ table{max-width:100%}
 .household-manage-table td small{font-size:10px}
 #removeHouseholdSelected:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:600px){.household-manage-dialog form{padding:18px}.household-manage-dialog .dialog-actions{flex-wrap:wrap}.household-manage-dialog .dialog-actions button{flex:1}}
+
+/* Saudação personalizada de entrada */
+.welcome-banner{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 18px;padding:22px 24px;border:1px solid var(--line,#dce5e8);border-radius:18px;background:linear-gradient(120deg,rgba(20,137,104,.09),rgba(20,137,104,.025));}
+.welcome-banner h2{margin:5px 0 4px;font-size:clamp(1.35rem,2.4vw,1.8rem);}
+.welcome-banner p{margin:0;color:var(--muted,#64748b);}
+.welcome-mark{font-size:2rem;color:var(--accent,#15956f);opacity:.8;}
+@media(max-width:600px){.welcome-banner{padding:18px;}}
